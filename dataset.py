@@ -264,7 +264,7 @@ class QuickDrawGenerator(Sequence):
         return self.__len__()
 
     def __len__(self):
-        return int(np.ceil(self.total_samples / self.batch_size))
+        return self.total_samples // self.batch_size
 
     def on_epoch_end(self):
         pass

@@ -17,7 +17,7 @@ import csv
 import os
 
 # We are using GPU 1
-os.environ['CUDA_VISIBLE_DEVICES'] = '1'
+# os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 import re
 import sys
 import numpy as np
@@ -89,12 +89,12 @@ learning_suffixes = [
 # Number of columns in memory, which it is also the dimension of the latent representation
 # of the neural networks. It must be divisible by four.
 domain = 512
-n_folds = 1
+n_folds = 10
 n_jobs = 1
 # Batch size is set considering over 7 million elements of data and
-# 2 L4 GPUs with 24 GB of RAM each.
-# It should be a power of two.
-batch_size = 2048
+# 3 L4 GPUs with 24 GB of RAM each.
+# It should be divisible by the number of GPUs
+batch_size = 1536
 dreaming_cycles = 6
 
 iota_default = 0.0
