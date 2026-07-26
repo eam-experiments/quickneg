@@ -43,6 +43,18 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 import numpy as np
 import tensorflow as tf
+
+# GPU VRAM ALLOCATION (MUST BE BEFORE ANY TF OPERATIONS/MODELS)
+gpus = tf.config.list_physical_devices('GPU')
+if gpus:
+    try:
+        for gpu in gpus:
+            tf.config.set_memory_growth(gpu, True)
+        print(f'Successfully enabled dynamic memory growth for {len(gpus)} GPU(s).')
+    except RuntimeError as e:
+        # Memory growth must be set before GPUs have been initialized
+        print('GPU memory growth error:', e)
+
 import gettext
 import gc
 from docopt import docopt
