@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import gc
 import math
 import numpy as np
 import tensorflow as tf
@@ -256,13 +257,18 @@ def train_network(prefix):
             k: [float(val) for val in v]
             for k, v in training_history_object.history.items()
         }
+        # Cleans the memory from the training process
+        tf.keras.backend.clear_session()
+        gc.collect()
+
         # The history returned by model.evaluate is a dictionary of metric names to values,
         # simpler than the one returned by model.fit.
         evaluation_history_dict = model.evaluate(testing_gen, return_dict=True)
         evaluation_history = {k: float(v) for k, v in evaluation_history_dict.items()}
         predicted_labels = np.argmax(full_classifier.predict(predict_gen), axis=1)
+        n_predicted = predicted_labels.shape[0]
         # Retrieve True Labels directly from HDF5 using generator indices
-        true_labels = predict_gen.get_all_labels()
+        true_labels = predict_gen.get_all_labels()[:n_predicted]
         print('Creating the confusion matrix...')
         confusion_matrix += tf.math.confusion_matrix(
             true_labels,
