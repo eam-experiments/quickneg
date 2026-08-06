@@ -347,7 +347,7 @@ def save_conf_matrix(matrix, prefix, es):
 
 
 def optimum_indexes(precisions, accuracies):
-    """Finds the indexes of the best n memory sizes according to precision and accuracy."""
+    """Finds the indexes of the best n memory sizes according to accuracy."""
     accs = []
     for idx, acc in enumerate(accuracies):
         accs.append((acc, idx))
