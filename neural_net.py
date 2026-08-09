@@ -335,7 +335,10 @@ def obtain_features(model_prefix, features_prefix, labels_prefix):
 
             # Safely concatenate all batches together entirely on the CPU
             features = np.concatenate(features, axis=0)
-            labels = gen.get_all_labels()
+            n_features = features.shape[0]
+            labels = gen.get_all_labels()[
+                :n_features
+            ]  # Ensure labels match the number of features
             features_filename = constants.shared_data_filename(
                 features_prefix + suffix, fold
             )
