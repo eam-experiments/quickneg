@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import math
 import numpy as np
 import constants
 
@@ -45,36 +44,19 @@ class QuDeq:
     def quantize(self, a: np.ndarray, m: int):
         if a.ndim > 2:
             raise ValueError(f'The array as more than two dimensions: {a.shape}.')
-        elif a.ndim == 1:
-            b = [
-                self._quantize(x, min, max, m)
-                for x, min, max in zip(a, self.minima, self.maxima)
-            ]
-            return np.array(b, dtype=int)
-        else:
-            b = [self.quantize(e, m) for e in a]
-            return np.array(b)
+        same = self.minima == self.maxima
+        with np.errstate(divide='ignore', invalid='ignore'):
+            scaled = (m - 1) * (a - self.minima) / (self.maxima - self.minima)
+        b = np.round(scaled)
+        b = np.where(np.isnan(a) & ~same, self.maxima + 1, b)
+        b = np.where(same, np.round((m - 1) / 2), b)
+        return b.astype(int)
 
     def dequantize(self, a: np.array, m: int):
         if a.ndim > 2:
             raise ValueError(f'The array as more than two dimensions: {a.shape}.')
-        elif a.ndim == 1:
-            b = [
-                self._dequantize(x, min, max, m)
-                for x, min, max in zip(a, self.minima, self.maxima)
-            ]
-            return np.array(b, dtype=float)
+        if m == 1:
+            b = np.broadcast_to((self.maxima - self.minima) / 2, a.shape)
         else:
-            b = [self.dequantize(e, m) for e in a]
-            return np.array(b)
-
-    def _quantize(self, x, min, max, m):
-        if max == min:
-            return round((m - 1) / 2)
-        elif math.isnan(x):
-            return max + 1
-        else:
-            return round((m - 1) * (x - min) / (max - min))
-
-    def _dequantize(self, i, min, max, m):
-        return (max - min) / 2 if m == 1 else (max - min) * i / (m - 1) + min
+            b = (self.maxima - self.minima) * a / (m - 1) + self.minima
+        return b.astype(float)
