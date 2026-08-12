@@ -130,13 +130,23 @@ def demo_expressiveness(X, y) -> dict[str, float]:
 def demo_probing(X, y) -> dict[str, float]:
     section('4. Probing')
     out = run_probing(X, y, random_state=42)
-    if isinstance(out, tuple):
-        metrics_out, _ = out
-    else:
-        metrics_out = out
-    print(f'    metrics: {fmt_metric(metrics_out)}')
+    metrics_out = out[0] if isinstance(out, tuple) else out
+
     metrics: dict[str, float] = {}
-    flatten_metrics('probing', metrics_out, metrics)
+
+    # Unpack model-specific probing scores if traces exist
+    if 'plot_data' in metrics_out and 'traces' in metrics_out['plot_data']:
+        models = metrics_out['metrics'].get(
+            'Model Complexity', ['Linear Model', '1-layer MLP', '5-layer MLP']
+        )
+        for trace in metrics_out['plot_data']['traces']:
+            metric_name = trace['metric_type']
+            for model_label, val in zip(models, trace['y']):
+                key = f'probing.{model_label.replace(" ", "_")}.{metric_name}'
+                metrics[key] = float(val)
+    else:
+        flatten_metrics('probing', metrics_out, metrics)
+
     return metrics
 
 
