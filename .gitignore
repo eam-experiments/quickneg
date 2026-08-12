@@ -3,6 +3,7 @@ test/
 tmp/
 runs_*/
 runs/*
+results/*
 .vscode/
 data/
 nohup.out
