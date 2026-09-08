@@ -9,7 +9,7 @@ standard deviation across folds for every metric produced by latentverse.
 Usage:
   run_latentverse.py -h | --help
   run_latentverse.py [--n_folds=<n_folds>] [--percent=<percent>]
-  run_latentverse.py [--percent=<percent>] data_file labels_file
+  run_latentverse.py [--percent=<percent>] <data_file> <labels_file>
 
 Options:
   -h        Show this screen.
@@ -260,11 +260,12 @@ if __name__ == '__main__':
     if not (0 < percent <= 100):
         raise ValueError(f'--percent must be in (0, 100], got {percent}')
     print(f'Using {percent:.1f}% of the data per fold')
-    if args['data_file'] and args['labels_file']:
-        data = np.load(args['data_file'])
-        labels = np.load(args['labels_file'])
+    if args['<data_file>'] and args['<labels_file>']:
+        data = np.load(args['<data_file>'])
+        labels = np.load(args['<labels_file>'])
         size = int(len(labels) * percent / 100)
         data = data[:size]
         labels = labels[:size]
         run_fold(data, labels, fold=None)
-    sys.exit(main(percent))
+    else:
+        sys.exit(main(percent))

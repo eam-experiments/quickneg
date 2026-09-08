@@ -17,7 +17,7 @@ import csv
 import os
 
 # We are using GPU 1
-# os.environ['CUDA_VISIBLE_DEVICES'] = '1'
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 import re
 import sys
 import numpy as np
