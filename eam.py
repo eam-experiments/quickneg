@@ -43,6 +43,18 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 import numpy as np
 import tensorflow as tf
+
+# GPU VRAM ALLOCATION (MUST BE BEFORE ANY TF OPERATIONS/MODELS)
+gpus = tf.config.list_physical_devices('GPU')
+if gpus:
+    try:
+        for gpu in gpus:
+            tf.config.experimental.set_memory_growth(gpu, True)
+        print(f'Successfully enabled dynamic memory growth for {len(gpus)} GPU(s).')
+    except RuntimeError as e:
+        # Memory growth must be set before GPUs have been initialized
+        print('GPU memory growth error:', e)
+
 import gettext
 import gc
 from docopt import docopt
@@ -370,7 +382,7 @@ def save_conf_matrix(matrix, prefix, es):
 
 
 def optimum_indexes(precisions, accuracies):
-    """Finds the indexes of the best n memory sizes according to precision and accuracy."""
+    """Finds the indexes of the best n memory sizes according to accuracy."""
     accs = []
     for idx, acc in enumerate(accuracies):
         accs.append((acc, idx))
