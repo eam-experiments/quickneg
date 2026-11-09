@@ -692,6 +692,10 @@ def test_memory_sizes(domain, es):
                 es,
             )
             measures.append(results)
+        # Release the classifier and Keras global state before the next fold.
+        del classifier
+        tf.keras.backend.clear_session()
+        gc.collect()
         for midx, entropy, behaviour, confrix in measures:
             entropies.append(entropy)
             behaviours[midx, :] = behaviour
@@ -781,7 +785,7 @@ def test_filling_percent(
     eam,
     msize,
     qd,
-    filling_features,
+    filling_chunks,
     testing_features,
     testing_labels,
     percent,
@@ -789,8 +793,9 @@ def test_filling_percent(
     threshold,
     es,
 ):
-    # Registrate filling data.
-    eam.batch_register(filling_features)
+    # Registrate filling data, one quantized chunk at a time.
+    for chunk in filling_chunks:
+        eam.batch_register(chunk)
     print(f'Filling of memories done at {percent}%')
     _, behaviour = recognize_by_memory(
         eam, testing_features, testing_labels, msize, qd, classifier, threshold, es
@@ -839,15 +844,20 @@ def test_filling_per_fold(mem_size, domain, es, fold):
 
     start = 0
     for percent, end in zip(percents, steps):
-        # Read only this percent slice from the mmap and quantize on the fly.
-        chunk_idx = filling_indices[start:end]
-        features = qd.quantize(filling_features[chunk_idx], mem_size)
+        # Stream this percent slice from the mmap in batches, quantizing each
+        # batch on the fly, so the whole slice is never materialised in RAM.
+        filling_chunks = (
+            qd.quantize(chunk, mem_size)
+            for chunk in iter_filling_chunks(
+                filling_features, filling_indices[start:end]
+            )
+        )
         print(f'Filling from {start} to {end}.')
         behaviour, entropy = test_filling_percent(
             eam,
             mem_size,
             qd,
-            features,
+            filling_chunks,
             testing_features,
             testing_labels,
             percent,
@@ -864,6 +874,10 @@ def test_filling_per_fold(mem_size, domain, es, fold):
     fold_precision = np.array(fold_precision)
     fold_recall = np.array(fold_recall)
     fold_accuracy = np.array(fold_accuracy)
+    # Release the classifier and Keras global state before the next fold.
+    del classifier
+    tf.keras.backend.clear_session()
+    gc.collect()
     print(f'Filling test completed for fold {fold}')
     return fold, fold_entropies, fold_precision, fold_recall, fold_accuracy
 
