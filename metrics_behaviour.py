@@ -68,6 +68,7 @@ def plot_means_graph(i_values, means):
     plt.plot(i_values, means[:, recall_idx] * 100, 'g:^', label='Recall')
     plt.xlabel('Number of classes')
     plt.ylabel('Percentage')
+    plt.ylim(0, 100)
     plt.legend()
     plt.grid(True)
 
@@ -97,8 +98,9 @@ def main():
             medians_rows.append(medians)
 
     means_rows = np.array(means_rows)
+    medians_rows = np.array(medians_rows)
     plot_means_graph(i_values, means_rows)
-    compare_means_and_medians(means_rows, np.array(medians_rows))
+    compare_means_and_medians(means_rows, medians_rows)
 
 
 if __name__ == '__main__':
