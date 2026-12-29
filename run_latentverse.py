@@ -1,7 +1,7 @@
 """
 Latentverse analysis of the latent space, over all cross-validation folds.
 
-For each of the `constants.n_folds` folds, loads the testing features and
+For each of the `commons.n_folds` folds, loads the testing features and
 testing labels (named as in eam.py/neural_net.py) and runs the full
 latentverse analysis on them. Reports minimum, maximum, median, mean, and
 standard deviation across folds for every metric produced by latentverse.
@@ -14,7 +14,7 @@ Usage:
 Options:
   -h        Show this screen.
   --help    Show this screen.
-  --n_folds=<n_folds>  Number of folds to process. Default is `constants.n_folds`
+  --n_folds=<n_folds>  Number of folds to process. Default is `commons.n_folds`
   --percent=<percent>  Percent of data to use per fold [default: 2]
 """
 
@@ -33,7 +33,7 @@ from latentverse import (
     run_robustness,
 )
 
-import constants
+import commons
 
 
 # ---------------------------------------------------------------------------
@@ -227,14 +227,14 @@ def main(percent: float) -> int:
     print('Latentverse analysis of the latent space over all folds')
     print('-' * 60)
 
-    es = constants.ExperimentSettings()
-    features_prefix = constants.features_name(es) + constants.testing_suffix
-    labels_prefix = constants.labels_name(es) + constants.testing_suffix
+    es = commons.ExperimentSettings()
+    features_prefix = commons.features_name(es) + commons.testing_suffix
+    labels_prefix = commons.labels_name(es) + commons.testing_suffix
 
     all_fold_metrics: list[dict[str, float]] = []
-    for fold in range(constants.n_folds):
-        data_fname = constants.data_filename(features_prefix, es, fold)
-        labels_fname = constants.data_filename(labels_prefix, es, fold)
+    for fold in range(commons.n_folds):
+        data_fname = commons.data_filename(features_prefix, es, fold)
+        labels_fname = commons.data_filename(labels_prefix, es, fold)
         data = np.load(data_fname)
         labels = np.load(labels_fname)
         size = int(len(data) * percent / 100)
@@ -255,7 +255,7 @@ def main(percent: float) -> int:
 if __name__ == '__main__':
     args = docopt(__doc__)
     if args['--n_folds'] is not None:
-        constants.n_folds = int(args['--n_folds'])
+        commons.n_folds = int(args['--n_folds'])
     percent = float(args['--percent'])
     if not (0 < percent <= 100):
         raise ValueError(f'--percent must be in (0, 100], got {percent}')

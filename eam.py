@@ -24,18 +24,23 @@ Options:
   -h    Show this screen.
   -n    Trains the neural network (classifier+autoencoder).
   -f    Generates Features for all data using the encoder.
-  -e    Run the experiment (options 1 or 2).
+  -e    Run the experiment (options 1 or 2). In both of them only the first half
+        of the classes is stored in memory, and all of them are used for testing.
+        1: Evaluates memory sizes, and saves the best ones (by H-Score).
+        2: Evaluates filling percentages for the best memory sizes, as saved by
+           experiment 1 for the same number of classes.
   -r    Generate images from testing data and memories of them.
-  --num-classes=NUM   Number of classes to use. Defaults to value of constants.n_labels.
-  --domain=DOMAIN   Size of memory (columns). Defaults to value of constants.domain
+  --num-classes=NUM   Number of classes to use. Defaults to value of commons.n_labels.
+  --domain=DOMAIN   Size of memory (columns). Defaults to value of commons.domain
   --runpath=PATH   Path to directory where everything will be saved [default: runs]
   -l        Chooses Language for graphs.
 """
 
 from associative import AssociativeMemory
-import constants
+import commons
 import dataset
 import neural_net
+import osr
 import typing
 import seaborn
 import json
@@ -143,8 +148,8 @@ def plot_metrics_graph(
     cbar.ax.set_xticklabels(entropy_labels)
     cbar.set_label(_('Entropy'))
 
-    graph_name = constants.graph_name(es) + suffix + '-metrics' + _('-english')
-    graph_filename = constants.figure_filename(graph_name, es, sub_dir=sub_dir)
+    graph_name = commons.graph_name(es) + suffix + '-metrics' + _('-english')
+    graph_filename = commons.figure_filename(graph_name, es, sub_dir=sub_dir)
     plt.savefig(graph_filename, dpi=600)
 
 
@@ -158,9 +163,9 @@ def plot_responses_graph(
     ytitle=None,
     sub_dir=None,
 ):
-    response_idxs = [idx for idx in constants.response_behaviours]
-    response_labels = [constants.response_behaviours[idx] for idx in response_idxs]
-    response_colors = [constants.response_colors[idx] for idx in response_idxs]
+    response_idxs = [idx for idx in commons.response_behaviours]
+    response_labels = [commons.response_behaviours[idx] for idx in response_idxs]
+    response_colors = [commons.response_colors[idx] for idx in response_idxs]
     # Rows are memory sizes, and columns are behaviours. We select only the
     # response behaviors, and normalize them to percentage of responses.
     means = mean_behaviours[:, response_idxs]
@@ -184,7 +189,7 @@ def plot_responses_graph(
     ymax = full_length
     width = 5  # the width of the bars: can also be len(x) sequence
 
-    cum = np.zeros(len(constants.memory_sizes), dtype=float)
+    cum = np.zeros(len(commons.memory_sizes), dtype=float)
     for values, errors, color, label in zip(
         means, stdvs, response_colors, response_labels
     ):
@@ -215,8 +220,8 @@ def plot_responses_graph(
     plt.legend(loc=0)
     plt.grid(axis='y')
 
-    graph_name = constants.graph_name(es) + '-responses' + suffix + _('-english')
-    graph_filename = constants.figure_filename(graph_name, es, sub_dir=sub_dir)
+    graph_name = commons.graph_name(es) + '-responses' + suffix + _('-english')
+    graph_filename = commons.figure_filename(graph_name, es, sub_dir=sub_dir)
     plt.savefig(graph_filename, dpi=600)
 
 
@@ -234,7 +239,7 @@ def plot_conf_matrix(matrix, xtags, ytags, name, es, sub_dir=None):
     )
     plt.xlabel(_('Prediction'))
     plt.ylabel(_('Label'))
-    filename = constants.figure_filename(name, es, sub_dir)
+    filename = commons.figure_filename(name, es, sub_dir)
     plt.savefig(filename, dpi=600)
 
 
@@ -250,13 +255,18 @@ def plot_memory(memory: AssociativeMemory, name, es, fold, sub_dir=None):
     )
     plt.xlabel(_('Characteristics'))
     plt.ylabel(_('Values'))
-    filename = constants.figure_filename(name, es, fold, sub_dir)
+    filename = commons.figure_filename(name, es, fold, sub_dir)
     plt.savefig(filename, dpi=600)
 
 
 # endregion Plotting functions ----------------------------------------------------
 
 # region Auxiliary functions -------------------------------------------------------------
+
+
+def known_labels_threshold():
+    """Only the first half of the labels is stored in memory (known classes)."""
+    return commons.memory_labels // 2
 
 
 def filter_by_labels(
@@ -268,13 +278,19 @@ def filter_by_labels(
     so that no copy of the (potentially huge) filling array is ever made.
     testing_features is small enough to copy in full.
     """
-    mask = testing_labels < constants.memory_labels
+    mask = testing_labels < commons.memory_labels
     testing_labels = testing_labels[mask]
     testing_features = testing_features[mask]  # small, copy is fine
     fill_mask = filling_labels < threshold
     filling_labels = filling_labels[fill_mask]
     filling_indices = np.where(fill_mask)[0]
-    return filling_features, filling_indices, filling_labels, testing_features, testing_labels
+    return (
+        filling_features,
+        filling_indices,
+        filling_labels,
+        testing_features,
+        testing_labels,
+    )
 
 
 def load_features_and_labels(threshold, es, fold):
@@ -296,23 +312,23 @@ def load_features_and_labels(threshold, es, fold):
     testing_labels : ndarray
         Filtered testing labels (small, kept in RAM).
     """
-    suffix = constants.filling_suffix
-    filling_features_filename = constants.features_name(es) + suffix
-    filling_features_filename = constants.shared_data_filename(
+    suffix = commons.filling_suffix
+    filling_features_filename = commons.features_name(es) + suffix
+    filling_features_filename = commons.shared_data_filename(
         filling_features_filename, fold
     )
-    filling_labels_filename = constants.labels_name(es) + suffix
-    filling_labels_filename = constants.shared_data_filename(
+    filling_labels_filename = commons.labels_name(es) + suffix
+    filling_labels_filename = commons.shared_data_filename(
         filling_labels_filename, fold
     )
 
-    suffix = constants.testing_suffix
-    testing_features_filename = constants.features_name(es) + suffix
-    testing_features_filename = constants.shared_data_filename(
+    suffix = commons.testing_suffix
+    testing_features_filename = commons.features_name(es) + suffix
+    testing_features_filename = commons.shared_data_filename(
         testing_features_filename, fold
     )
-    testing_labels_filename = constants.labels_name(es) + suffix
-    testing_labels_filename = constants.shared_data_filename(
+    testing_labels_filename = commons.labels_name(es) + suffix
+    testing_labels_filename = commons.shared_data_filename(
         testing_labels_filename, fold
     )
 
@@ -341,7 +357,7 @@ def iter_filling_chunks(filling_features, filling_indices, batch_size=None):
     (batch_size, domain); only one chunk lives in RAM at a time.
     """
     if batch_size is None:
-        batch_size = constants.batch_size
+        batch_size = commons.batch_size
     for start in range(0, len(filling_indices), batch_size):
         chunk_idx = filling_indices[start : start + batch_size]
         yield filling_features[chunk_idx]
@@ -357,7 +373,7 @@ def save_history(history, prefix, es):
 
     History is a list of histories, one per fold. Each one is a dictionary.
     """
-    with open(constants.json_filename(prefix, es), 'w') as outfile:
+    with open(commons.json_filename(prefix, es), 'w') as outfile:
         json.dump(history, outfile, indent=4, default=convert_to_serializable)
 
 
@@ -370,24 +386,15 @@ def convert_to_serializable(obj):
 
 
 def save_conf_matrix(matrix, prefix, es):
-    name = prefix + constants.matrix_suffix
+    name = prefix + commons.matrix_suffix
     plot_conf_matrix(matrix, range(matrix.shape[0]), range(matrix.shape[1]), name, None)
-    filename = constants.data_filename(name)
+    filename = commons.data_filename(name)
     np.save(filename, matrix)
 
 
 # endregion Neural network results -------------------------------------------------------
 
 # region Memory evaluation functions -----------------------------------------------------
-
-
-def optimum_indexes(precisions, accuracies):
-    """Finds the indexes of the best n memory sizes according to accuracy."""
-    accs = []
-    for idx, acc in enumerate(accuracies):
-        accs.append((acc, idx))
-    accs.sort(reverse=True, key=lambda tuple: tuple[0])
-    return [t[1] for t in accs[: constants.n_best_memory_sizes]]
 
 
 def save_learned_params(mem_sizes, fill_percents, es):
@@ -397,14 +404,14 @@ def save_learned_params(mem_sizes, fill_percents, es):
     contains the memory sizes, and the second row contains the filling
     percentages.
     """
-    name = constants.learn_params_name(es)
-    filename = constants.data_filename(name, es, None)
+    name = commons.learn_params_name(es)
+    filename = commons.data_filename(name, es, sub_dir=commons.n_labels_path)
     np.save(filename, np.array([mem_sizes, fill_percents], dtype=int))
 
 
 def load_learned_params(es):
-    name = constants.learn_params_name(es)
-    filename = constants.data_filename(name, es)
+    name = commons.learn_params_name(es)
+    filename = commons.data_filename(name, es, sub_dir=commons.n_labels_path)
     params = np.load(filename)
     size_fill = [(params[0, j], params[1, j]) for j in range(params.shape[1])]
     return size_fill
@@ -412,45 +419,25 @@ def load_learned_params(es):
 
 def calculate_metrics(behaviour, es):
     print(f'Calculating metrics for experiment {es.experiment_number}...')
-    if es.experiment_number == 1:
-        # In this case, threshold = number of labels, so we can consider that all responses
-        # are for the correct labels
-        total = (
-            behaviour[constants.correct_response_idx]
-            + behaviour[constants.incorrect_response_idx]
-            + behaviour[constants.no_response_idx]
-        )
-        responses = total - behaviour[constants.no_response_idx]
-        # If there are no responses, precision is undefined. Let's set it to 1.0.
-        precision = (
-            1.0
-            if responses == 0
-            else behaviour[constants.correct_response_idx] / float(responses)
-        )
-        recall = responses / float(total)
-        accuracy = behaviour[constants.correct_response_idx] / float(total)
-    elif es.experiment_number == 2:
-        TP = (
-            behaviour[constants.correct_response_idx]
-            + behaviour[constants.incorrect_response_idx]
-        )
-        FP = (
-            behaviour[constants.correct_mis_response_idx]
-            + behaviour[constants.incorrect_mis_response_idx]
-        )
-        FN = behaviour[constants.no_response_idx]
-        TN = behaviour[constants.no_mis_response_idx]
-        print(f'TP:{TP}, FN:{FN}')
-        print(f'FP:{FP}, TN:{TN}')
-        precision = 1.0 if TP + FP == 0 else TP / float(TP + FP)
-        recall = TP / float(TP + FN)
-        accuracy = (TN + TP) / float(TP + FP + TN + FN)
-    else:
-        raise ValueError(f'Unknown experiment number: {es.experiment_number}')
+    TP = (
+        behaviour[commons.correct_response_idx]
+        + behaviour[commons.incorrect_response_idx]
+    )
+    FP = (
+        behaviour[commons.correct_mis_response_idx]
+        + behaviour[commons.incorrect_mis_response_idx]
+    )
+    FN = behaviour[commons.no_response_idx]
+    TN = behaviour[commons.no_mis_response_idx]
+    print(f'TP:{TP}, FN:{FN}')
+    print(f'FP:{FP}, TN:{TN}')
+    precision = 1.0 if TP + FP == 0 else TP / float(TP + FP)
+    recall = TP / float(TP + FN)
+    accuracy = (TN + TP) / float(TP + FP + TN + FN)
     return precision, recall, accuracy
 
 
-def chunked_batch_recall(eam, cues, batch_size=constants.batch_size):
+def chunked_batch_recall(eam, cues, batch_size=commons.batch_size):
     """
     Processes large data in chunks to avoid memory errors.
     Returns concatenated memories, masks, and weights.
@@ -479,17 +466,17 @@ def recognize_by_memory(eam, tef_rounded, tel, msize, qd, classifier, threshold,
     """Recognizes the test data using the associative memory and updates the confusion matrix.
 
     It does so processing the data in batches (to avoid memory errors) rather than one by one."""
-    unknown = constants.network_labels
+    unknown = commons.network_labels
     confrix = np.zeros(
-        (constants.memory_labels, constants.network_labels + 1), dtype='int'
+        (commons.memory_labels, commons.network_labels + 1), dtype='int'
     )
-    behaviour = np.zeros(constants.n_behaviours, dtype=np.float64)
+    behaviour = np.zeros(commons.n_behaviours, dtype=np.float64)
 
     memories, recognized_mask, _ = chunked_batch_recall(eam, tef_rounded)
     # Increments 'unknown' column for all labels that failed recognition
     unrecognized_labels = tel[~recognized_mask]
     if unrecognized_labels.size > 0:
-        counts = np.bincount(unrecognized_labels, minlength=constants.memory_labels)
+        counts = np.bincount(unrecognized_labels, minlength=commons.memory_labels)
         confrix[:, unknown] += counts
 
     # Handles Recognized Cues
@@ -501,40 +488,40 @@ def recognize_by_memory(eam, tef_rounded, tel, msize, qd, classifier, threshold,
         data = qd.dequantize(rec_memories, msize)
         # Using a larger batch_size in predict() for GPU efficiency
         predictions = np.argmax(
-            classifier.predict(data, batch_size=constants.batch_size, verbose=0), axis=1
+            classifier.predict(data, batch_size=commons.batch_size, verbose=0), axis=1
         )
 
         # High-speed confusion matrix update using bincount
         # Maps (label, pred) pairs to a flat index
         flat_indices = rec_labels * (unknown + 1) + predictions
         counts = np.bincount(
-            flat_indices, minlength=constants.memory_labels * (unknown + 1)
+            flat_indices, minlength=commons.memory_labels * (unknown + 1)
         )
         confrix += counts.reshape(confrix.shape)
 
     # Calculates metrics based on the confusion matrix
-    behaviour[constants.no_response_idx] = np.sum(confrix[:threshold, unknown])
-    behaviour[constants.no_mis_response_idx] = np.sum(confrix[threshold:, unknown])
-    behaviour[constants.correct_response_idx] = np.trace(
+    behaviour[commons.no_response_idx] = np.sum(confrix[:threshold, unknown])
+    behaviour[commons.no_mis_response_idx] = np.sum(confrix[threshold:, unknown])
+    behaviour[commons.correct_response_idx] = np.trace(
         confrix[:threshold, :threshold]
     )
-    behaviour[constants.correct_mis_response_idx] = np.trace(
+    behaviour[commons.correct_mis_response_idx] = np.trace(
         confrix[
-            threshold : constants.memory_labels, threshold : constants.memory_labels
+            threshold : commons.memory_labels, threshold : commons.memory_labels
         ]
     )
-    behaviour[constants.incorrect_response_idx] = (
+    behaviour[commons.incorrect_response_idx] = (
         np.sum(confrix[:threshold, :unknown])
-        - behaviour[constants.correct_response_idx]
+        - behaviour[commons.correct_response_idx]
     )
-    behaviour[constants.incorrect_mis_response_idx] = (
+    behaviour[commons.incorrect_mis_response_idx] = (
         np.sum(confrix[threshold:, :unknown])
-        - behaviour[constants.correct_mis_response_idx]
+        - behaviour[commons.correct_mis_response_idx]
     )
     print('Confusion matrix:')
-    constants.print_csv(confrix)
+    commons.print_csv(confrix)
     print('Behaviour:')
-    constants.print_csv(behaviour)
+    commons.print_csv(behaviour)
 
     return confrix, behaviour
 
@@ -544,11 +531,11 @@ def recognize_by_memory_one_by_one(
 ):
     data = []
     labels = []
-    unknown = constants.network_labels
+    unknown = commons.network_labels
     confrix = np.zeros(
-        (constants.memory_labels, constants.network_labels + 1), dtype='int'
+        (commons.memory_labels, commons.network_labels + 1), dtype='int'
     )
-    behaviour = np.zeros(constants.n_behaviours, dtype=np.float64)
+    behaviour = np.zeros(commons.n_behaviours, dtype=np.float64)
     for features, label in zip(tef_rounded, tel):
         memory, recognized, _ = eam.recall(features)
         if recognized:
@@ -565,26 +552,26 @@ def recognize_by_memory_one_by_one(
     print(
         f'Calculating responses for experiment {es.experiment_number} and threshold {threshold}...'
     )
-    behaviour[constants.no_response_idx] = np.sum(confrix[:threshold, unknown])
-    behaviour[constants.no_mis_response_idx] = np.sum(confrix[threshold:, unknown])
-    behaviour[constants.correct_response_idx] = np.sum(
+    behaviour[commons.no_response_idx] = np.sum(confrix[:threshold, unknown])
+    behaviour[commons.no_mis_response_idx] = np.sum(confrix[threshold:, unknown])
+    behaviour[commons.correct_response_idx] = np.sum(
         [confrix[i, i] for i in range(threshold)]
     )
-    behaviour[constants.correct_mis_response_idx] = np.sum(
-        [confrix[i, i] for i in range(threshold, constants.memory_labels)]
+    behaviour[commons.correct_mis_response_idx] = np.sum(
+        [confrix[i, i] for i in range(threshold, commons.memory_labels)]
     )
-    behaviour[constants.incorrect_response_idx] = (
+    behaviour[commons.incorrect_response_idx] = (
         np.sum(confrix[:threshold, :unknown])
-        - behaviour[constants.correct_response_idx]
+        - behaviour[commons.correct_response_idx]
     )
-    behaviour[constants.incorrect_mis_response_idx] = (
+    behaviour[commons.incorrect_mis_response_idx] = (
         np.sum(confrix[threshold:, :unknown])
-        - behaviour[constants.correct_mis_response_idx]
+        - behaviour[commons.correct_mis_response_idx]
     )
     print('Confusion matrix:')
-    constants.print_csv(confrix)
+    commons.print_csv(confrix)
     print('Behaviour:')
-    constants.print_csv(behaviour)
+    commons.print_csv(behaviour)
     return confrix, behaviour
 
 
@@ -603,7 +590,7 @@ def ams_size_results(
 ):
     """Analyze the results of the AMS experiment for the given memory size."""
 
-    behaviour = np.zeros(constants.n_behaviours, dtype=np.float64)
+    behaviour = np.zeros(commons.n_behaviours, dtype=np.float64)
 
     # Create the memory.
     eam = AssociativeMemory(
@@ -614,7 +601,7 @@ def ams_size_results(
     # Compute quantization bounds incrementally — no full copy of filling_features.
     qd = qudeq.QuDeq.from_stream(
         iter_filling_chunks(filling_features, filling_indices),
-        percentiles=constants.use_percentiles,
+        percentiles=commons.use_percentiles,
     )
     tf_rounded = qd.quantize(testing_features, msize)
     print(f'Features to register: {len(filling_indices)} x {filling_features.shape[1]}')
@@ -639,9 +626,9 @@ def ams_size_results(
         es,
     )
     precision, recall, accuracy = calculate_metrics(behaviour, es)
-    behaviour[constants.precision_idx] = precision
-    behaviour[constants.accuracy_idx] = accuracy
-    behaviour[constants.recall_idx] = recall
+    behaviour[commons.precision_idx] = precision
+    behaviour[commons.accuracy_idx] = accuracy
+    behaviour[commons.recall_idx] = recall
     return midx, eam.entropy, behaviour, confrix
 
 
@@ -653,30 +640,36 @@ def test_memory_sizes(domain, es):
     print('Testing the memory')
 
     # Retrieve de classifier
-    model_prefix = constants.model_name(es)
+    model_prefix = commons.model_name(es)
 
-    for fold in range(constants.n_folds):
+    for fold in range(commons.n_folds):
         gc.collect()
         print(f'Fold: {fold}')
         # Loads the classifier neural network.
-        filename = constants.classifier_filename(model_prefix, fold)
+        filename = commons.classifier_filename(model_prefix, fold)
         classifier = tf.keras.models.load_model(filename)
 
         # Loads the full set of features and labels.
-        threshold = constants.memory_labels // es.experiment_number
-        filling_features, filling_indices, filling_labels, testing_features, testing_labels = (
-            load_features_and_labels(threshold, es, fold)
-        )
+        threshold = known_labels_threshold()
+        (
+            filling_features,
+            filling_indices,
+            filling_labels,
+            testing_features,
+            testing_labels,
+        ) = load_features_and_labels(threshold, es, fold)
         print('Filtered data:')
-        print(f'\tFilling data: {len(filling_indices)} rows x {filling_features.shape[1]} cols')
+        print(
+            f'\tFilling data: {len(filling_indices)} rows x {filling_features.shape[1]} cols'
+        )
         print(f'\tTesting data shape: {testing_features.shape}')
         print(f'\tTotal of labels = {len(np.unique(testing_labels))}')
 
-        behaviours = np.zeros((len(constants.memory_sizes), constants.n_behaviours))
+        behaviours = np.zeros((len(commons.memory_sizes), commons.n_behaviours))
         measures = []
         confrixes = []
         entropies = []
-        for midx, msize in enumerate(constants.memory_sizes):
+        for midx, msize in enumerate(commons.memory_sizes):
             print(f'Memory size: {msize}')
             results = ams_size_results(
                 midx,
@@ -716,44 +709,49 @@ def test_memory_sizes(domain, es):
 
     mean_entropy = np.mean(all_entropies, axis=0)
     mean_precision = np.mean(
-        all_behaviours[:, :, constants.precision_idx] * 100, axis=0
+        all_behaviours[:, :, commons.precision_idx] * 100, axis=0
     )
     stdev_precision = np.std(
-        all_behaviours[:, :, constants.precision_idx] * 100, axis=0
+        all_behaviours[:, :, commons.precision_idx] * 100, axis=0
     )
-    mean_recall = np.mean(all_behaviours[:, :, constants.recall_idx] * 100, axis=0)
-    stdev_recall = np.std(all_behaviours[:, :, constants.recall_idx] * 100, axis=0)
-    mean_accuracy = np.mean(all_behaviours[:, :, constants.accuracy_idx] * 100, axis=0)
-    stdev_accuracy = np.std(all_behaviours[:, :, constants.accuracy_idx] * 100, axis=0)
+    mean_recall = np.mean(all_behaviours[:, :, commons.recall_idx] * 100, axis=0)
+    stdev_recall = np.std(all_behaviours[:, :, commons.recall_idx] * 100, axis=0)
+    mean_accuracy = np.mean(all_behaviours[:, :, commons.accuracy_idx] * 100, axis=0)
+    stdev_accuracy = np.std(all_behaviours[:, :, commons.accuracy_idx] * 100, axis=0)
 
-    best_memory_idx = optimum_indexes(mean_precision, mean_accuracy)
-    best_memory_sizes = [constants.memory_sizes[i] for i in best_memory_idx]
     mean_behaviours = np.mean(all_behaviours, axis=0)
     stdv_behaviours = np.std(all_behaviours, axis=0)
     mean_confrixes = np.mean(all_confrixes, axis=0)
     stdv_confrixes = np.std(all_confrixes, axis=0)
 
+    osr_metrics = osr.compute_osr_metrics(mean_confrixes, commons.memory_sizes, 'm')
+    best_memory_sizes = osr.optimal_band(osr_metrics, 'm')
+
     np.savetxt(
-        constants.csv_filename('memory_entropy', es, sub_dir=constants.n_labels_path),
+        commons.csv_filename('memory_entropy', es, sub_dir=commons.n_labels_path),
         all_entropies,
         delimiter=',',
     )
     np.savetxt(
-        constants.csv_filename('mean_behaviours', es, sub_dir=constants.n_labels_path),
+        commons.csv_filename('mean_behaviours', es, sub_dir=commons.n_labels_path),
         mean_behaviours,
         delimiter=',',
     )
     np.savetxt(
-        constants.csv_filename('stdv_behaviours', es, sub_dir=constants.n_labels_path),
+        commons.csv_filename('stdv_behaviours', es, sub_dir=commons.n_labels_path),
         stdv_behaviours,
         delimiter=',',
     )
     np.save(
-        constants.data_filename('mean_confrixes', es, sub_dir=constants.n_labels_path),
+        commons.data_filename(
+            commons.mean_confrixes_prefix, es, sub_dir=commons.n_labels_path
+        ),
         mean_confrixes,
     )
     np.save(
-        constants.data_filename('stdv_confrixes', es, sub_dir=constants.n_labels_path),
+        commons.data_filename(
+            commons.stdv_confrixes_prefix, es, sub_dir=commons.n_labels_path
+        ),
         stdv_confrixes,
     )
     plot_metrics_graph(
@@ -764,18 +762,18 @@ def test_memory_sizes(domain, es):
         stdev_precision,
         stdev_recall,
         stdev_accuracy,
-        constants.memory_sizes,
+        commons.memory_sizes,
         '_msizes',
         es,
-        sub_dir=constants.n_labels_path,
+        sub_dir=commons.n_labels_path,
     )
     plot_responses_graph(
         mean_behaviours,
         stdv_behaviours,
-        constants.memory_sizes,
+        commons.memory_sizes,
         '_msizes',
         es,
-        sub_dir=constants.n_labels_path,
+        sub_dir=commons.n_labels_path,
     )
     print('Memory size evaluation completed!')
     return best_memory_sizes
@@ -797,14 +795,14 @@ def test_filling_percent(
     for chunk in filling_chunks:
         eam.batch_register(chunk)
     print(f'Filling of memories done at {percent}%')
-    _, behaviour = recognize_by_memory(
+    confrix, behaviour = recognize_by_memory(
         eam, testing_features, testing_labels, msize, qd, classifier, threshold, es
     )
     precision, recall, accuracy = calculate_metrics(behaviour, es)
-    behaviour[constants.precision_idx] = precision
-    behaviour[constants.accuracy_idx] = accuracy
-    behaviour[constants.recall_idx] = recall
-    return behaviour, eam.entropy
+    behaviour[commons.precision_idx] = precision
+    behaviour[commons.accuracy_idx] = accuracy
+    behaviour[commons.recall_idx] = recall
+    return behaviour, eam.entropy, confrix
 
 
 def test_filling_per_fold(mem_size, domain, es, fold):
@@ -814,33 +812,40 @@ def test_filling_per_fold(mem_size, domain, es, fold):
         mem_size,
         es,
     )
-    model_prefix = constants.model_name(es)
-    filename = constants.classifier_filename(model_prefix, fold)
+    model_prefix = commons.model_name(es)
+    filename = commons.classifier_filename(model_prefix, fold)
     classifier = tf.keras.models.load_model(filename)
 
-    threshold = constants.memory_labels // es.experiment_number
-    filling_features, filling_indices, filling_labels, testing_features, testing_labels = (
-        load_features_and_labels(threshold, es, fold)
-    )
+    threshold = known_labels_threshold()
+    (
+        filling_features,
+        filling_indices,
+        filling_labels,
+        testing_features,
+        testing_labels,
+    ) = load_features_and_labels(threshold, es, fold)
     print('Filtered data:')
-    print(f'Filling data: {len(filling_indices)} rows x {filling_features.shape[1]} cols')
+    print(
+        f'Filling data: {len(filling_indices)} rows x {filling_features.shape[1]} cols'
+    )
     print(f'Testing data shape: {testing_features.shape}')
 
     # Compute quantization bounds by streaming filling data in chunks.
     qd = qudeq.QuDeq.from_stream(
         iter_filling_chunks(filling_features, filling_indices),
-        percentiles=constants.use_percentiles,
+        percentiles=commons.use_percentiles,
     )
     testing_features = qd.quantize(testing_features, mem_size)
 
     total = len(filling_labels)
-    percents = np.array(constants.memory_fills)
+    percents = np.array(commons.memory_fills)
     steps = np.round(total * percents / 100.0).astype(int)
 
     fold_entropies = []
     fold_precision = []
     fold_recall = []
     fold_accuracy = []
+    fold_confrixes = []
 
     start = 0
     for percent, end in zip(percents, steps):
@@ -853,7 +858,7 @@ def test_filling_per_fold(mem_size, domain, es, fold):
             )
         )
         print(f'Filling from {start} to {end}.')
-        behaviour, entropy = test_filling_percent(
+        behaviour, entropy, confrix = test_filling_percent(
             eam,
             mem_size,
             qd,
@@ -866,25 +871,34 @@ def test_filling_per_fold(mem_size, domain, es, fold):
             es,
         )
         fold_entropies.append(entropy)
-        fold_precision.append(behaviour[constants.precision_idx])
-        fold_recall.append(behaviour[constants.recall_idx])
-        fold_accuracy.append(behaviour[constants.accuracy_idx])
+        fold_precision.append(behaviour[commons.precision_idx])
+        fold_recall.append(behaviour[commons.recall_idx])
+        fold_accuracy.append(behaviour[commons.accuracy_idx])
+        fold_confrixes.append(confrix)
         start = end
     fold_entropies = np.array(fold_entropies)
     fold_precision = np.array(fold_precision)
     fold_recall = np.array(fold_recall)
     fold_accuracy = np.array(fold_accuracy)
+    fold_confrixes = np.array(fold_confrixes)
     # Release the classifier and Keras global state before the next fold.
     del classifier
     tf.keras.backend.clear_session()
     gc.collect()
     print(f'Filling test completed for fold {fold}')
-    return fold, fold_entropies, fold_precision, fold_recall, fold_accuracy
+    return (
+        fold,
+        fold_entropies,
+        fold_precision,
+        fold_recall,
+        fold_accuracy,
+        fold_confrixes,
+    )
 
 
 def test_memory_fills(domain, mem_sizes, es):
-    memory_fills = constants.memory_fills
-    testing_folds = constants.n_folds
+    memory_fills = commons.memory_fills
+    testing_folds = commons.n_folds
     best_filling_percents = []
     for mem_size in mem_sizes:
         # All entropies, precision, and recall, per size, fold, and fill.
@@ -892,16 +906,18 @@ def test_memory_fills(domain, mem_sizes, es):
         total_precisions = np.zeros((testing_folds, len(memory_fills)))
         total_recalls = np.zeros((testing_folds, len(memory_fills)))
         total_accuracies = np.zeros((testing_folds, len(memory_fills)))
+        total_confrixes = []
         list_results = []
 
         for fold in range(testing_folds):
             results = test_filling_per_fold(mem_size, domain, es, fold)
             list_results.append(results)
-        for fold, entropies, precisions, recalls, accuracies in list_results:
+        for fold, entropies, precisions, recalls, accuracies, confrixes in list_results:
             total_precisions[fold] = precisions
             total_recalls[fold] = recalls
             total_accuracies[fold] = accuracies
             total_entropies[fold] = entropies
+            total_confrixes.append(confrixes)
 
         main_avrge_entropies = np.mean(total_entropies, axis=0)
         main_stdev_entropies = np.std(total_entropies, axis=0)
@@ -912,75 +928,94 @@ def test_memory_fills(domain, mem_sizes, es):
         main_avrge_accuracies = np.mean(total_accuracies, axis=0)
         main_stdev_accuracies = np.std(total_accuracies, axis=0)
 
-        suffix = '_mfills' + constants.numeric_suffix('sze', mem_size)
+        mean_confrixes = np.mean(total_confrixes, axis=0)
+        stdv_confrixes = np.std(total_confrixes, axis=0)
+
+        suffix = commons.mfills_suffix(mem_size)
+        np.save(
+            commons.data_filename(
+                commons.mean_confrixes_prefix + suffix,
+                es,
+                sub_dir=commons.n_labels_path,
+            ),
+            mean_confrixes,
+        )
+        np.save(
+            commons.data_filename(
+                commons.stdv_confrixes_prefix + suffix,
+                es,
+                sub_dir=commons.n_labels_path,
+            ),
+            stdv_confrixes,
+        )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_average_precision' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_avrge_precisions,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_average_recall' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_avrge_recalls,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_average_accuracy' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_avrge_accuracies,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_average_entropy' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_avrge_entropies,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_stdev_precision' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_stdev_precisions,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_stdev_recall' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_stdev_recalls,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_stdev_accuracy' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_stdev_accuracies,
             delimiter=',',
         )
         np.savetxt(
-            constants.csv_filename(
+            commons.csv_filename(
                 'main_stdev_entropy' + suffix,
                 es,
-                sub_dir=constants.n_labels_path,
+                sub_dir=commons.n_labels_path,
             ),
             main_stdev_entropies,
             delimiter=',',
@@ -994,15 +1029,15 @@ def test_memory_fills(domain, mem_sizes, es):
             main_stdev_precisions * 100,
             main_stdev_recalls * 100,
             main_stdev_accuracies * 100,
-            constants.memory_fills,
+            commons.memory_fills,
             '_mfills' + suffix,
             es,
             xtitle=_('Percentage of memory corpus'),
-            sub_dir=constants.n_labels_path,
+            sub_dir=commons.n_labels_path,
         )
 
-        bf_idx = optimum_indexes(main_avrge_precisions, main_avrge_accuracies)
-        best_filling_percents.append(constants.memory_fills[bf_idx[0]])
+        osr_metrics = osr.compute_osr_metrics(mean_confrixes, memory_fills, 'fill')
+        best_filling_percents.append(osr.optimal_band(osr_metrics, 'fill')[0])
         print(f'Testing fillings for memory size {mem_size} done.')
     return best_filling_percents
 
@@ -1019,8 +1054,8 @@ def store_image(filename, array):
 
 
 def store_original_and_test(testing, prod_test, directory, idx, label, es, fold):
-    testing_filename = constants.testing_image_filename(directory, idx, label, es, fold)
-    prod_test_filename = constants.prod_testing_image_filename(
+    testing_filename = commons.testing_image_filename(directory, idx, label, es, fold)
+    prod_test_filename = commons.prod_testing_image_filename(
         directory, idx, label, es, fold
     )
     for file in [
@@ -1035,10 +1070,10 @@ def store_original_and_test(testing, prod_test, directory, idx, label, es, fold)
 
 
 def store_memory(memory, directory, idx, label, es, fold):
-    filename = constants.memory_image_filename(directory, idx, label, es, fold)
-    full_directory = constants.dirname(filename)
+    filename = commons.memory_image_filename(directory, idx, label, es, fold)
+    full_directory = commons.dirname(filename)
     if full_directory not in store_memory.created_dirs:
-        constants.create_directory(full_directory)
+        commons.create_directory(full_directory)
         store_memory.created_dirs.append(full_directory)
     store_image(filename, memory)
 
@@ -1052,19 +1087,19 @@ def decode_test_features(es):
     Uses the decoder part of the neural networks to (re)create images from features
     generated by the encoder.
     """
-    model_prefix = constants.model_name(es)
-    testing_features_prefix = constants.features_prefix + constants.testing_suffix
+    model_prefix = commons.model_name(es)
+    testing_features_prefix = commons.features_prefix + commons.testing_suffix
 
-    for fold in range(constants.n_folds):
+    for fold in range(commons.n_folds):
         # Load test features and labels
-        testing_features_filename = constants.data_filename(
+        testing_features_filename = commons.data_filename(
             testing_features_prefix, es, fold
         )
         testing_features = np.load(testing_features_filename)
         testing_data, testing_labels = dataset.get_testing(fold)
 
         # Loads the decoder.
-        model_filename = constants.decoder_filename(model_prefix, es, fold)
+        model_filename = commons.decoder_filename(model_prefix, es, fold)
         model = tf.keras.models.load_model(model_filename)
         model.summary()
 
@@ -1081,7 +1116,7 @@ def decode_test_features(es):
             store_original_and_test(
                 testing,
                 prod_test,
-                constants.testing_path,
+                commons.testing_path,
                 i,
                 label,
                 es,
@@ -1090,28 +1125,28 @@ def decode_test_features(es):
 
 
 def decode_memories(msize, es):
-    msize_suffix = constants.msize_suffix(msize)
-    model_prefix = constants.model_name(es)
-    testing_labels_prefix = constants.labels_prefix + constants.testing_suffix
-    print(f'Running remembering for sigma = {es.mem_params[constants.sigma_idx]:.2f}')
+    msize_suffix = commons.msize_suffix(msize)
+    model_prefix = commons.model_name(es)
+    testing_labels_prefix = commons.labels_prefix + commons.testing_suffix
+    print(f'Running remembering for sigma = {es.mem_params[commons.sigma_idx]:.2f}')
     suffix = msize_suffix
-    memories_prefix = constants.memories_name(es) + suffix
-    for fold in range(constants.n_folds):
+    memories_prefix = commons.memories_name(es) + suffix
+    for fold in range(commons.n_folds):
         # Load test features and labels
-        memories_features_filename = constants.data_filename(memories_prefix, es, fold)
-        testing_labels_filename = constants.data_filename(
+        memories_features_filename = commons.data_filename(memories_prefix, es, fold)
+        testing_labels_filename = commons.data_filename(
             testing_labels_prefix, es, fold
         )
         memories_features = np.load(memories_features_filename)
         testing_labels = np.load(testing_labels_filename)
         # Loads the decoder.
-        model_filename = constants.decoder_filename(model_prefix, es, fold)
+        model_filename = commons.decoder_filename(model_prefix, es, fold)
         model = tf.keras.models.load_model(model_filename)
         model.summary()
 
         memories_images = model.predict(memories_features)
         n = len(testing_labels)
-        memories_path = constants.memories_path + suffix
+        memories_path = commons.memories_path + suffix
         for i, memory, label in zip(range(n), memories_images, testing_labels):
             store_memory(memory, memories_path, i, label, es, fold)
 
@@ -1135,19 +1170,19 @@ def remember_with_sigma(eam, features, prefixes, msize, qd, es, fold):
     memories_recognition = np.array(memories_recognition, dtype=int)
     memories_weights = np.array(memories_weights, dtype=float)
 
-    model_prefix = constants.model_name(es)
-    filename = constants.classifier_filename(model_prefix, fold)
+    model_prefix = commons.model_name(es)
+    filename = commons.classifier_filename(model_prefix, fold)
     classifier = tf.keras.models.load_model(filename)
     classification = np.argmax(classifier.predict(memories_features), axis=1)
     for i in range(len(classification)):
         # If the memory does not recognize it, it should not be classified.
         if not memories_recognition[i]:
-            classification[i] = constants.memory_labels
+            classification[i] = commons.memory_labels
 
-    features_filename = constants.data_filename(memories_prefix, es, fold)
-    recognition_filename = constants.data_filename(recognition_prefix, es, fold)
-    weights_filename = constants.data_filename(weights_prefix, es, fold)
-    classification_filename = constants.data_filename(classif_prefix, es, fold)
+    features_filename = commons.data_filename(memories_prefix, es, fold)
+    recognition_filename = commons.data_filename(recognition_prefix, es, fold)
+    weights_filename = commons.data_filename(weights_prefix, es, fold)
+    classification_filename = commons.data_filename(classif_prefix, es, fold)
     np.save(features_filename, memories_features)
     np.save(recognition_filename, memories_recognition)
     np.save(weights_filename, memories_weights)
@@ -1155,19 +1190,19 @@ def remember_with_sigma(eam, features, prefixes, msize, qd, es, fold):
 
 
 def remember(msize, mfill, es):
-    msize_suffix = constants.msize_suffix(msize)
-    print(f'Running remembering for sigma = {es.mem_params[constants.sigma_idx]}')
+    msize_suffix = commons.msize_suffix(msize)
+    print(f'Running remembering for sigma = {es.mem_params[commons.sigma_idx]}')
     suffix = msize_suffix
-    memories_prefix = constants.memories_name(es) + suffix
-    recognition_prefix = constants.recognition_name(es) + suffix
-    weights_prefix = constants.weights_name(es) + suffix
-    classif_prefix = constants.classification_name(es) + suffix
+    memories_prefix = commons.memories_name(es) + suffix
+    recognition_prefix = commons.recognition_name(es) + suffix
+    weights_prefix = commons.weights_name(es) + suffix
+    classif_prefix = commons.classification_name(es) + suffix
     prefixes_list = [
         [memories_prefix, recognition_prefix, weights_prefix, classif_prefix],
     ]
 
-    threshold = constants.memory_labels // es.experiment_number
-    for fold in range(constants.n_folds):
+    threshold = known_labels_threshold()
+    for fold in range(commons.n_folds):
         print(f'Running remembering for fold: {fold}')
         # Load filling and testing features and labels
         filling_features, filling_indices, _, testing_features, _ = (
@@ -1177,20 +1212,24 @@ def remember(msize, mfill, es):
         # Compute quantization bounds by streaming filling data in chunks.
         qd = qudeq.QuDeq.from_stream(
             iter_filling_chunks(filling_features, filling_indices),
-            percentiles=constants.use_percentiles,
+            percentiles=commons.use_percentiles,
         )
         testing_rounded = qd.quantize(testing_features, msize)
 
         # Create the memory and fill it incrementally.
         eam = AssociativeMemory(
-            constants.domain,
+            commons.domain,
             msize,
             es,
         )
         fill_count = round(len(filling_indices) * mfill / 100.0)
-        for chunk in iter_filling_chunks(filling_features, filling_indices[:fill_count]):
+        for chunk in iter_filling_chunks(
+            filling_features, filling_indices[:fill_count]
+        ):
             eam.batch_register(qd.quantize(chunk, msize))
-        print(f'Memory of size {msize} filled with {fill_count} elements for fold {fold}')
+        print(
+            f'Memory of size {msize} filled with {fill_count} elements for fold {fold}'
+        )
 
         for features, prefixes in zip([testing_rounded], prefixes_list):
             remember_with_sigma(eam, features, prefixes, msize, qd, es, fold)
@@ -1203,30 +1242,37 @@ def remember(msize, mfill, es):
 
 
 def create_and_train_network(es):
-    model_prefix = constants.model_name()
-    stats_prefix = model_prefix + constants.classifier_suffix
+    model_prefix = commons.model_name()
+    stats_prefix = model_prefix + commons.classifier_suffix
     history, conf_matrix = neural_net.train_network(model_prefix)
     save_history(history, stats_prefix, es)
     save_conf_matrix(conf_matrix, stats_prefix, es)
 
 
 def produce_features_from_data(_):
-    model_prefix = constants.model_name()
-    features_prefix = constants.features_name()
-    labels_prefix = constants.labels_name()
+    model_prefix = commons.model_name()
+    features_prefix = commons.features_name()
+    labels_prefix = commons.labels_name()
     neural_net.obtain_features(model_prefix, features_prefix, labels_prefix)
 
 
-def run_evaluation(es):
-    """Run evaluation for the given experimental settings.
-
-    The experiments test different memory sizes, and them choose the best
-    ones. Then they evaluate filling percentages and them choose the best
-    ones too.
-    """
-    best_memory_sizes = test_memory_sizes(constants.domain, es)
+def evaluate_memory_sizes(es):
+    """Experiment 1: tests different memory sizes, and saves the best ones."""
+    best_memory_sizes = test_memory_sizes(commons.domain, es)
     print(f'Best memory sizes: {best_memory_sizes}')
-    best_filling_percents = test_memory_fills(constants.domain, best_memory_sizes, es)
+    commons.save_best_memory_sizes(best_memory_sizes)
+
+
+def evaluate_memory_fills(es):
+    """Experiment 2: tests filling percentages for the best memory sizes.
+
+    The best memory sizes are those saved by experiment 1. They are saved again
+    together with the best filling percentage for each one.
+    """
+    best_memory_sizes = commons.load_best_memory_sizes()
+    print(f'Best memory sizes: {best_memory_sizes}')
+    best_filling_percents = test_memory_fills(commons.domain, best_memory_sizes, es)
+    print(f'Best filling percents: {best_filling_percents}')
     save_learned_params(best_memory_sizes, best_filling_percents, es)
 
 
@@ -1254,34 +1300,34 @@ if __name__ == '__main__':
 
     # Processing memory size (columns)
     if args['--domain']:
-        constants.domain = int(args['--domain'])
-        assert 0 < constants.domain
+        commons.domain = int(args['--domain'])
+        assert 0 < commons.domain
 
     # Processing runpath.
     if args['--runpath']:
-        constants.run_path = args['--runpath']
+        commons.run_path = args['--runpath']
 
     # Processing number of classes.
-    num_classes = constants.memory_labels
+    num_classes = commons.memory_labels
     if args['--num-classes']:
         try:
             num_classes = int(args['--num-classes'])
-            constants.set_memory_labels(num_classes)
-            constants.n_labels_path = (
-                constants.run_prefix + '_' + constants.int_suffix(num_classes)
+            commons.set_memory_labels(num_classes)
+            commons.n_labels_path = (
+                commons.run_prefix + '_' + commons.int_suffix(num_classes)
             )
         except ValueError as e:
             print(e)
             sys.exit(1)
 
-    prefix = constants.memory_parameters_prefix
-    filename = constants.csv_filename(prefix)
+    prefix = commons.memory_parameters_prefix
+    filename = commons.csv_filename(prefix)
     parameters = np.genfromtxt(filename, dtype=float, delimiter=',', skip_header=1)
-    exp_settings = constants.ExperimentSettings(params=parameters)
-    print(f'Working directory: {constants.run_path}')
-    print(f'Subworking directory: {constants.n_labels_path}')
+    exp_settings = commons.ExperimentSettings(params=parameters)
+    print(f'Working directory: {commons.run_path}')
+    print(f'Subworking directory: {commons.n_labels_path}')
     print(f'Experimental settings: {exp_settings}')
-    print(f'Memory size (columns): {constants.domain}')
+    print(f'Memory size (columns): {commons.domain}')
     print(f'Number of classes: {num_classes}')
 
     # PROCESSING OF MAIN OPTIONS.
@@ -1296,13 +1342,16 @@ if __name__ == '__main__':
             print(f'Experiment number not valid: {experiment}')
             sys.exit(1)
 
-        if (experiment == 2) and ((num_classes % 2) != 0):
+        if (num_classes % 2) != 0:
             print(f'Invalid classes number: {num_classes}, must be an even number')
             sys.exit(1)
 
         exp_settings.experiment_number = experiment
         print(f'Running experiment {experiment} with {num_classes} classes.')
-        run_evaluation(exp_settings)
+        if experiment == 1:
+            evaluate_memory_sizes(exp_settings)
+        else:
+            evaluate_memory_fills(exp_settings)
     elif args['-r']:
         generate_memories(exp_settings)
 

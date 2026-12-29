@@ -4,7 +4,7 @@
 
 El archivo `eam.py` es el **orquestador principal** de todo el proyecto. Actúa como un controlador que, a través de argumentos de línea de comandos, ejecuta las diferentes etapas de los experimentos con la Memoria Asociativa Entrópica (EAM).
 
-Este script integra la funcionalidad de todos los demás módulos (`neural_net.py`, `associative.py`, `dataset.py`, `constants.py`) para llevar a cabo un flujo de trabajo completo, desde el preprocesamiento de datos y el entrenamiento de modelos hasta la evaluación exhaustiva de la memoria y la visualización de los resultados.
+Este script integra la funcionalidad de todos los demás módulos (`neural_net.py`, `associative.py`, `dataset.py`, `commons.py`) para llevar a cabo un flujo de trabajo completo, desde el preprocesamiento de datos y el entrenamiento de modelos hasta la evaluación exhaustiva de la memoria y la visualización de los resultados.
 
 ---
 
@@ -23,7 +23,7 @@ El script se controla mediante una interfaz de línea de comandos (CLI) definida
 ### 3. `-e 1`: Evaluación y Búsqueda de Parámetros
 - **Función:** `run_evaluation()`
 - **Acción:** Esta es una de las fases más críticas. Realiza una búsqueda sistemática para encontrar los mejores hiperparámetros para la memoria asociativa. Se entrenan y evalúan **todas** las clases especificadas.
-    - **`test_memory_sizes`**: Itera sobre una lista de posibles tamaños de memoria (`constants.memory_sizes`). Para cada tamaño, entrena la memoria y mide su rendimiento (precisión, recall, entropía) usando validación cruzada.
+    - **`test_memory_sizes`**: Itera sobre una lista de posibles tamaños de memoria (`commons.memory_sizes`). Para cada tamaño, entrena la memoria y mide su rendimiento (precisión, recall, entropía) usando validación cruzada.
     - **`test_memory_fills`**: Para los tamaños de memoria que resultaron ser óptimos, analiza cómo varía el rendimiento a medida que la memoria se llena con diferentes porcentajes del corpus de datos (ej. 10%, 20%, ..., 100%).
     - **`save_learned_params`**: Al final, guarda los mejores parámetros encontrados (los tamaños de memoria y porcentajes de llenado más eficientes) en un archivo para su uso en las siguientes fases.
 

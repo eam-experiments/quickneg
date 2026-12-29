@@ -17,7 +17,7 @@
 
 import math
 import numpy as np
-import constants
+import commons
 
 
 def normpdf(x, mean, sd, scale=1.0):
@@ -32,7 +32,7 @@ class AssociativeMemory:
         self,
         n: int,
         m: int,
-        es: constants.ExperimentSettings = None,
+        es: commons.ExperimentSettings = None,
         relation=None,
         verbose=False,
     ):
@@ -56,7 +56,7 @@ class AssociativeMemory:
         # We need an extra feature to represent the 'undefined' value, so we use m+1 internally.
         self._m = m + 1
         if es is None:
-            es = constants.ExperimentSettings()
+            es = commons.ExperimentSettings()
         self._xi = es.xi
         self._sigma = es.sigma
         self._sigma_scaled = es.sigma * m
@@ -87,7 +87,7 @@ class AssociativeMemory:
 
     @classmethod
     def from_relation(
-        cls, relation: np.array, es: constants.ExperimentSettings = None, verbose=False
+        cls, relation: np.array, es: commons.ExperimentSettings = None, verbose=False
     ):
         n, m = relation.shape
         return cls(n, m, es, relation, verbose)

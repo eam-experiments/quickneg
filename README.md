@@ -98,13 +98,17 @@ La ejecución se realiza en fases secuenciales utilizando el script principal `e
     ```
 
 3.  **Correr los Experimentos de Evaluación:**
-    Use el flag `-e` seguido del número del experimento. Por ejemplo, para correr el experimento de evaluación principal (búsqueda de parámetros):
+    Use el flag `-e` seguido del número del experimento. En ambos experimentos solo la primera mitad de las clases se almacena en la memoria, y se prueba con todas, por lo que el número de clases debe ser par. Primero se evalúan los tamaños de memoria, y se guardan los mejores:
     ```bash
-    python eam.py -e 1
+    python eam.py -e 1 --num-classes=8
     ```
-    Para correr el experimento de detección de novedad:
+    Después se evalúan los porcentajes de llenado para los mejores tamaños encontrados por el experimento 1 con el mismo número de clases:
     ```bash
-    python eam.py -e 2
+    python eam.py -e 2 --num-classes=8
+    ```
+    Para generar las tablas y gráficas de reconocimiento de conjunto abierto (OSR) de cualquiera de los dos experimentos:
+    ```bash
+    python osr-graph-n-table.py -e 1 --num-classes=8
     ```
 
 ---
@@ -120,7 +124,7 @@ A continuación se detallan los componentes que forman el pipeline principal del
 
 El archivo `eam.py` es el **orquestador principal** de todo el proyecto. Actúa como un controlador que, a través de argumentos de línea de comandos, ejecuta las diferentes etapas de los experimentos con la Memoria Asociativa Entrópica (EAM).
 
-Este script integra la funcionalidad de todos los demás módulos (`neural_net.py`, `associative.py`, `dataset.py`, `constants.py`) para llevar a cabo un flujo de trabajo completo, desde el preprocesamiento de datos y el entrenamiento de modelos hasta la evaluación exhaustiva de la memoria y la visualización de los resultados.
+Este script integra la funcionalidad de todos los demás módulos (`neural_net.py`, `associative.py`, `dataset.py`, `commons.py`) para llevar a cabo un flujo de trabajo completo, desde el preprocesamiento de datos y el entrenamiento de modelos hasta la evaluación exhaustiva de la memoria y la visualización de los resultados.
 
 ---
 
@@ -136,19 +140,20 @@ El script se controla mediante una interfaz de línea de comandos (CLI) definida
 - **Función:** `produce_features_from_data()`
 - **Acción:** Utiliza el **codificador** (ya entrenado en el paso `-n`) para procesar todos los conjuntos de datos (entrenamiento, llenado, prueba y con ruido). Convierte las imágenes en vectores de características (embeddings) y los guarda en archivos `.npy`. Estos vectores son la representación que se usará para alimentar la memoria asociativa.
 
-### 3. `-e 1`: Evaluación y Búsqueda de Parámetros
-- **Función:** `run_evaluation()`
-- **Acción:** Esta es una de las fases más críticas. Realiza una búsqueda sistemática para encontrar los mejores hiperparámetros para la memoria asociativa. Se entrenan y evalúan **todas** las clases especificadas.
-    - **`test_memory_sizes`**: Itera sobre una lista de posibles tamaños de memoria (`constants.memory_sizes`). Para cada tamaño, entrena la memoria y mide su rendimiento (precisión, recall, entropía) usando validación cruzada.
-    - **`test_memory_fills`**: Para los tamaños de memoria que resultaron ser óptimos, analiza cómo varía el rendimiento a medida que la memoria se llena con diferentes porcentajes del corpus de datos (ej. 10%, 20%, ..., 100%).
-    - **`save_learned_params`**: Al final, guarda los mejores parámetros encontrados (los tamaños de memoria y porcentajes de llenado más eficientes) en un archivo para su uso en las siguientes fases.
+### 3. `-e 1`: Evaluación de Tamaños de Memoria
+- **Función:** `evaluate_memory_sizes()`
+- **Acción:** Evalúa la capacidad de la memoria para reconocer patrones de clases conocidas y rechazar los de clases desconocidas, con distintos tamaños de memoria.
+    - **Carga Parcial:** Solo se registra en la memoria la **primera mitad** de las clases.
+    - **Evaluación Completa:** Se evalúa el rendimiento contra el conjunto de prueba de todas las clases, tanto conocidas como desconocidas.
+    - **`test_memory_sizes`**: Itera sobre los tamaños de memoria (`commons.memory_sizes`) y mide el rendimiento (precisión, recall, exactitud, entropía) usando validación cruzada.
+    - **`save_best_memory_sizes`**: Guarda en `best_memory_sizes.csv` los mejores tamaños, es decir, aquellos cuyo H-Score está a no más de 0.25 puntos porcentuales (`commons.band_epsilon`) del máximo, en el directorio correspondiente al número de clases (ej. `runs/runs_008`).
 
-### 4. `-e 2`: Prueba de Detección de Novedad
-- **Función:** `run_evaluation()`
-- **Acción:** Este experimento prueba la capacidad de la memoria para rechazar patrones de clases que no conoce.
-    - **Carga Parcial:** Deliberadamente, solo se entrena la memoria con la **mitad** de las clases disponibles.
-    - **Evaluación Completa:** Se evalúa el rendimiento contra el conjunto de prueba completo, que incluye tanto las clases conocidas como las desconocidas.
-    - **Objetivo:** Medir qué tan efectivamente la memoria rechaza los patrones de las clases que nunca ha visto, evaluando su robustez frente a datos novedosos.
+### 4. `-e 2`: Evaluación de Porcentajes de Llenado
+- **Función:** `evaluate_memory_fills()`
+- **Acción:** Con la misma división entre clases conocidas y desconocidas, analiza cómo varía el rendimiento a medida que la memoria se llena.
+    - **`load_best_memory_sizes`**: Carga los tamaños guardados por el experimento 1, que debe haberse ejecutado antes con el mismo número de clases.
+    - **`test_memory_fills`**: Para cada uno de esos tamaños, evalúa distintos porcentajes del corpus de datos (`commons.memory_fills`).
+    - **`save_learned_params`**: Guarda los mejores tamaños de memoria con su mejor porcentaje de llenado, según el H-Score.
 
 ### 5. `-r`: Generación de Recuerdos (Visualización)
 - **Función:** `generate_memories()`
@@ -268,7 +273,7 @@ El archivo define tres arquitecturas de red principales que se combinan para for
 
 ### 1. `get_encoder()`
 
-- **Propósito:** Reducir la dimensionalidad de los datos de entrada. Transforma una imagen (ej. 28x28 píxeles) en un vector plano de tamaño fijo (`constants.domain`).
+- **Propósito:** Reducir la dimensionalidad de los datos de entrada. Transforma una imagen (ej. 28x28 píxeles) en un vector plano de tamaño fijo (`commons.domain`).
 - **Arquitectura:** Es una **Red Neuronal Convolucional (CNN)**.
     - Utiliza una serie de bloques `conv_block`, cada uno compuesto por:
         - Capas `Conv2D` para detectar características locales en las imágenes (bordes, texturas, etc.).
@@ -305,7 +310,7 @@ El archivo define tres arquitecturas de red principales que se combinan para for
         1.  **Autoencoder:** `encoder` -> `decoder`. Se entrena para minimizar la diferencia entre la imagen original y la reconstruida (pérdida `mean_squared_error` o `huber`). Su objetivo es aprender una buena compresión y descompresión de los datos.
         2.  **Full Classifier:** `encoder` -> `classifier`. Se entrena para clasificar correctamente las imágenes (pérdida `categorical_crossentropy`).
     - **Entrenamiento Multi-Tarea:** Lo más importante es que crea un **modelo final combinado** que toma una imagen como entrada y produce **dos salidas**: la clasificación (del clasificador) y la imagen reconstruida (del decodificador). Este modelo se entrena simultáneamente en ambas tareas. Esto es una técnica poderosa, ya que obliga al codificador a aprender representaciones (features) que no solo son buenas para reconstruir la imagen, sino también para clasificarla.
-    - **Validación Cruzada:** Itera a través de `constants.n_folds` para realizar validación cruzada, asegurando que el rendimiento del modelo sea robusto y no dependa de una partición específica de los datos.
+    - **Validación Cruzada:** Itera a través de `commons.n_folds` para realizar validación cruzada, asegurando que el rendimiento del modelo sea robusto y no dependa de una partición específica de los datos.
     - **Early Stopping:** Utiliza una clase `Callback` personalizada (`EarlyStopping`) para detener el entrenamiento si el rendimiento en el conjunto de validación deja de mejorar, evitando el sobreajuste y ahorrando tiempo computacional.
     - **Guardado de Modelos:** Al final de cada pliegue (fold) de la validación cruzada, guarda los modelos entrenados (`encoder`, `decoder`, `classifier`) en archivos para su uso posterior.
 
@@ -347,7 +352,7 @@ El módulo está diseñado para ser eficiente y robusto, incorporando mecanismos
 - La función `_load_quickdraw` revela la fuente de datos: el **conjunto de datos QuickDraw de Google**.
 - Carga los datos desde archivos `.npy` (por ejemplo, `full_numpy_bitmap_cat.npy`, `full_numpy_bitmap_dog.npy`).
 - **Limitación y Balanceo de Clases:**
-    - Limita el número de clases a cargar según el valor de `constants.n_labels`.
+    - Limita el número de clases a cargar según el valor de `commons.n_labels`.
     - Para asegurar que el conjunto de datos esté balanceado (misma cantidad de ejemplos por clase), detecta la clase con el menor número de imágenes y recorta todas las demás clases a ese mismo tamaño.
 
 *(Nota: Existe una función `_load_mnist` que no parece ser utilizada, lo que sugiere que el código fue adaptado o podría ser extendido para usar el dataset MNIST, pero actualmente está enfocado en QuickDraw).*
@@ -357,7 +362,7 @@ El módulo está diseñado para ser eficiente y robusto, incorporando mecanismos
 Una vez cargados los datos crudos, se aplican varios pasos de preprocesamiento:
 
 - **Normalización:** Los valores de los píxeles de las imágenes (originalmente de 0 a 255) se escalan a un rango de 0.0 a 1.0.
-- **Inyección de Ruido (`noised`):** Se crea una copia completa del conjunto de datos a la que se le añade ruido. La función `_noised` toma una imagen y reemplaza un porcentaje de sus píxeles (`constants.noise_percent`) con valores aleatorios. Esto es fundamental para evaluar la robustez de los modelos y su capacidad para reconocer patrones dañados.
+- **Inyección de Ruido (`noised`):** Se crea una copia completa del conjunto de datos a la que se le añade ruido. La función `_noised` toma una imagen y reemplaza un porcentaje de sus píxeles (`commons.noise_percent`) con valores aleatorios. Esto es fundamental para evaluar la robustez de los modelos y su capacidad para reconocer patrones dañados.
 - **Barajado (`_shuffle`):** Los datos y sus etiquetas se barajan de forma aleatoria. Esto es crucial para asegurar que los modelos de aprendizaje no aprendan ningún sesgo relacionado con el orden original de los datos.
 
 ### 4. División de Datos para Validación Cruzada
@@ -366,7 +371,7 @@ Una vez cargados los datos crudos, se aplican varios pasos de preprocesamiento:
 - La función interna `_get_segment` implementa una estrategia de **validación cruzada (k-fold cross-validation)**.
     - El conjunto de datos completo se trata como un **búfer circular**.
     - Para cada "pliegue" (`fold`) de la validación, la ventana de datos de entrenamiento, llenado y prueba se desplaza a lo largo de este búfer.
-    - Los tamaños de estas ventanas se definen como porcentajes en `constants.py` (`nn_training_percent`, `am_filling_percent`, `am_testing_percent`).
+    - Los tamaños de estas ventanas se definen como porcentajes en `commons.py` (`nn_training_percent`, `am_filling_percent`, `am_testing_percent`).
 - Esto asegura que los modelos se entrenen y evalúen en diferentes subconjuntos de datos en cada pliegue, lo que proporciona una medida mucho más fiable de su rendimiento general.
 
 ### 5. Formato de Salida
@@ -386,8 +391,8 @@ Una vez cargados los datos crudos, se aplican varios pasos de preprocesamiento:
 
 En esencia, proporciona una API simple y consistente para que el resto del código obtenga los datos exactos que necesita para cualquier fase del experimento, sin tener que preocuparse por los detalles de la implementación.
 
-### `constants.py`
-# Análisis del Módulo `constants.py`
+### `commons.py`
+# Análisis del Módulo `commons.py`
 
 ## Resumen General
 
@@ -485,7 +490,7 @@ def create_directory(path):
 
 ### Conclusión
 
-`constants.py` es la columna vertebral organizativa del proyecto. No contiene lógica de negocio compleja, pero su papel es fundamental para la mantenibilidad, escalabilidad y robustez del código. Al definir un "lenguaje común" para los parámetros y los nombres de archivo, permite que los diferentes componentes del sistema (procesamiento de datos, entrenamiento de redes neuronales, experimentos con la memoria asociativa) se comuniquen e interactúen de manera fluida y predecible. Sin un archivo como este, el proyecto sería mucho más frágil y difícil de gestionar.
+`commons.py` es la columna vertebral organizativa del proyecto. No contiene lógica de negocio compleja, pero su papel es fundamental para la mantenibilidad, escalabilidad y robustez del código. Al definir un "lenguaje común" para los parámetros y los nombres de archivo, permite que los diferentes componentes del sistema (procesamiento de datos, entrenamiento de redes neuronales, experimentos con la memoria asociativa) se comuniquen e interactúen de manera fluida y predecible. Sin un archivo como este, el proyecto sería mucho más frágil y difícil de gestionar.
 
 ---
 ## Scripts de Utilidad y Análisis
@@ -590,14 +595,14 @@ El script sigue una lógica metódica para elegir estos ejemplos semilla:
 
 ### Resumen General
 
-`mcols_stdevs.py` es un script de **agregación y resumen de resultados** que se ejecuta después de haber completado múltiples series de experimentos. Su propósito es consolidar las métricas de rendimiento (precisión, recall, entropía) de experimentos que fueron ejecutados con diferentes tamaños para el dominio de la memoria (`constants.domain`).
+`mcols_stdevs.py` es un script de **agregación y resumen de resultados** que se ejecuta después de haber completado múltiples series de experimentos. Su propósito es consolidar las métricas de rendimiento (precisión, recall, entropía) de experimentos que fueron ejecutados con diferentes tamaños para el dominio de la memoria (`commons.domain`).
 
 El script asume que se ha ejecutado el pipeline de evaluación (`eam.py -e 1`) varias veces, y que cada ejecución, correspondiente a un tamaño de dominio diferente, ha guardado sus resultados en un directorio separado (ej. `runs-32`, `runs-64`, `runs-128`, etc.).
 
 ### Funcionamiento Detallado
 
 1.  **Iteración sobre Tamaños de Dominio:** El script itera sobre una lista predefinida de tamaños de dominio (`domain_sizes`).
-2.  **Cambio Dinámico de Directorio:** Para cada tamaño de dominio, modifica dinámicamente la variable `constants.run_path` para apuntar al directorio de resultados correspondiente (ej. `runs-128`). Esto le permite usar las funciones de `constants.py` para encontrar los archivos correctos en el lugar adecuado.
+2.  **Cambio Dinámico de Directorio:** Para cada tamaño de dominio, modifica dinámicamente la variable `commons.run_path` para apuntar al directorio de resultados correspondiente (ej. `runs-128`). Esto le permite usar las funciones de `commons.py` para encontrar los archivos correctos en el lugar adecuado.
 3.  **Iteración sobre Métricas:** Dentro de cada directorio, itera sobre una lista de nombres de archivos de métricas (`memory_entropy`, `memory_precision`, `memory_recall`).
 4.  **Carga y Cálculo:**
     *   Carga el archivo CSV de la métrica actual. Este archivo típicamente contiene una fila por cada pliegue (fold) de la validación cruzada y una columna por cada tamaño de rango de memoria (`memory_sizes`) probado.
@@ -627,7 +632,7 @@ Al igual que `mcols_stdevs.py`, este script asume que se han ejecutado múltiple
     *   El bucle exterior recorre los diferentes tamaños de dominio (`domain_sizes`) con los que se corrieron los experimentos.
     *   El bucle interior recorre cada pliegue (fold) de la validación cruzada para ese dominio.
 3.  **Carga de Datos Relevantes:** Para cada combinación específica de `dominio` y `fold`:
-    *   Modifica `constants.run_path` para apuntar al directorio de resultados correcto.
+    *   Modifica `commons.run_path` para apuntar al directorio de resultados correcto.
     *   Carga las **etiquetas verdaderas** del conjunto de prueba.
     *   Carga las **etiquetas predichas** por el clasificador de la red neuronal para ese mismo conjunto.
 4.  **Cálculo e Impresión:**

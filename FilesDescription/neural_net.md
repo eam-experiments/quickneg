@@ -16,7 +16,7 @@ El archivo define tres arquitecturas de red principales que se combinan para for
 
 ### 1. `get_encoder()`
 
-- **Propósito:** Reducir la dimensionalidad de los datos de entrada. Transforma una imagen (ej. 28x28 píxeles) en un vector plano de tamaño fijo (`constants.domain`).
+- **Propósito:** Reducir la dimensionalidad de los datos de entrada. Transforma una imagen (ej. 28x28 píxeles) en un vector plano de tamaño fijo (`commons.domain`).
 - **Arquitectura:** Es una **Red Neuronal Convolucional (CNN)**.
     - Utiliza una serie de bloques `conv_block`, cada uno compuesto por:
         - Capas `Conv2D` para detectar características locales en las imágenes (bordes, texturas, etc.).
@@ -53,7 +53,7 @@ El archivo define tres arquitecturas de red principales que se combinan para for
         1.  **Autoencoder:** `encoder` -> `decoder`. Se entrena para minimizar la diferencia entre la imagen original y la reconstruida (pérdida `mean_squared_error` o `huber`). Su objetivo es aprender una buena compresión y descompresión de los datos.
         2.  **Full Classifier:** `encoder` -> `classifier`. Se entrena para clasificar correctamente las imágenes (pérdida `categorical_crossentropy`).
     - **Entrenamiento Multi-Tarea:** Lo más importante es que crea un **modelo final combinado** que toma una imagen como entrada y produce **dos salidas**: la clasificación (del clasificador) y la imagen reconstruida (del decodificador). Este modelo se entrena simultáneamente en ambas tareas. Esto es una técnica poderosa, ya que obliga al codificador a aprender representaciones (features) que no solo son buenas para reconstruir la imagen, sino también para clasificarla.
-    - **Validación Cruzada:** Itera a través de `constants.n_folds` para realizar validación cruzada, asegurando que el rendimiento del modelo sea robusto y no dependa de una partición específica de los datos.
+    - **Validación Cruzada:** Itera a través de `commons.n_folds` para realizar validación cruzada, asegurando que el rendimiento del modelo sea robusto y no dependa de una partición específica de los datos.
     - **Early Stopping:** Utiliza una clase `Callback` personalizada (`EarlyStopping`) para detener el entrenamiento si el rendimiento en el conjunto de validación deja de mejorar, evitando el sobreajuste y ahorrando tiempo computacional.
     - **Guardado de Modelos:** Al final de cada pliegue (fold) de la validación cruzada, guarda los modelos entrenados (`encoder`, `decoder`, `classifier`) en archivos para su uso posterior.
 

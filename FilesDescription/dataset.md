@@ -22,7 +22,7 @@ El módulo está diseñado para ser eficiente y robusto, incorporando mecanismos
 - La función `_load_quickdraw` revela la fuente de datos: el **conjunto de datos QuickDraw de Google**.
 - Carga los datos desde archivos `.npy` (por ejemplo, `full_numpy_bitmap_cat.npy`, `full_numpy_bitmap_dog.npy`).
 - **Limitación y Balanceo de Clases:**
-    - Limita el número de clases a cargar según el valor de `constants.n_labels`.
+    - Limita el número de clases a cargar según el valor de `commons.n_labels`.
     - Para asegurar que el conjunto de datos esté balanceado (misma cantidad de ejemplos por clase), detecta la clase con el menor número de imágenes y recorta todas las demás clases a ese mismo tamaño.
 
 *(Nota: Existe una función `_load_mnist` que no parece ser utilizada, lo que sugiere que el código fue adaptado o podría ser extendido para usar el dataset MNIST, pero actualmente está enfocado en QuickDraw).*
@@ -32,7 +32,7 @@ El módulo está diseñado para ser eficiente y robusto, incorporando mecanismos
 Una vez cargados los datos crudos, se aplican varios pasos de preprocesamiento:
 
 - **Normalización:** Los valores de los píxeles de las imágenes (originalmente de 0 a 255) se escalan a un rango de 0.0 a 1.0.
-- **Inyección de Ruido (`noised`):** Se crea una copia completa del conjunto de datos a la que se le añade ruido. La función `_noised` toma una imagen y reemplaza un porcentaje de sus píxeles (`constants.noise_percent`) con valores aleatorios. Esto es fundamental para evaluar la robustez de los modelos y su capacidad para reconocer patrones dañados.
+- **Inyección de Ruido (`noised`):** Se crea una copia completa del conjunto de datos a la que se le añade ruido. La función `_noised` toma una imagen y reemplaza un porcentaje de sus píxeles (`commons.noise_percent`) con valores aleatorios. Esto es fundamental para evaluar la robustez de los modelos y su capacidad para reconocer patrones dañados.
 - **Barajado (`_shuffle`):** Los datos y sus etiquetas se barajan de forma aleatoria. Esto es crucial para asegurar que los modelos de aprendizaje no aprendan ningún sesgo relacionado con el orden original de los datos.
 
 ### 4. División de Datos para Validación Cruzada
@@ -41,7 +41,7 @@ Una vez cargados los datos crudos, se aplican varios pasos de preprocesamiento:
 - La función interna `_get_segment` implementa una estrategia de **validación cruzada (k-fold cross-validation)**.
     - El conjunto de datos completo se trata como un **búfer circular**.
     - Para cada "pliegue" (`fold`) de la validación, la ventana de datos de entrenamiento, llenado y prueba se desplaza a lo largo de este búfer.
-    - Los tamaños de estas ventanas se definen como porcentajes en `constants.py` (`nn_training_percent`, `am_filling_percent`, `am_testing_percent`).
+    - Los tamaños de estas ventanas se definen como porcentajes en `commons.py` (`nn_training_percent`, `am_filling_percent`, `am_testing_percent`).
 - Esto asegura que los modelos se entrenen y evalúen en diferentes subconjuntos de datos en cada pliegue, lo que proporciona una medida mucho más fiable de su rendimiento general.
 
 ### 5. Formato de Salida

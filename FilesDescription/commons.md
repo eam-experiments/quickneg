@@ -1,4 +1,4 @@
-# Análisis del Módulo `constants.py`
+# Análisis del Módulo `commons.py`
 
 ## Resumen General
 
@@ -96,4 +96,4 @@ def create_directory(path):
 
 ### Conclusión
 
-`constants.py` es la columna vertebral organizativa del proyecto. No contiene lógica de negocio compleja, pero su papel es fundamental para la mantenibilidad, escalabilidad y robustez del código. Al definir un "lenguaje común" para los parámetros y los nombres de archivo, permite que los diferentes componentes del sistema (procesamiento de datos, entrenamiento de redes neuronales, experimentos con la memoria asociativa) se comuniquen e interactúen de manera fluida y predecible. Sin un archivo como este, el proyecto sería mucho más frágil y difícil de gestionar.
+`commons.py` es la columna vertebral organizativa del proyecto. No contiene lógica de negocio compleja, pero su papel es fundamental para la mantenibilidad, escalabilidad y robustez del código. Al definir un "lenguaje común" para los parámetros y los nombres de archivo, permite que los diferentes componentes del sistema (procesamiento de datos, entrenamiento de redes neuronales, experimentos con la memoria asociativa) se comuniquen e interactúen de manera fluida y predecible. Sin un archivo como este, el proyecto sería mucho más frágil y difícil de gestionar.

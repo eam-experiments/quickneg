@@ -23,12 +23,12 @@ import os
 import random
 from docopt import docopt
 from google.cloud import storage
-import constants
+import commons
 
 seed = 42
 bucket_name = 'quickdraw_dataset'
 source_blob_prefix = 'full/numpy_bitmap/'
-destination_folder = constants.data_path
+destination_folder = commons.data_path
 
 
 def download_public_file(bucket_name, source_blob_name, destination_file_name):

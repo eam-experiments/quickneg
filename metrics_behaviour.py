@@ -4,9 +4,9 @@ import csv
 import numpy as np
 from scipy import stats
 import matplotlib.pyplot as plt
-import constants
+import commons
 
-runs_dir = constants.run_path
+runs_dir = commons.run_path
 behaviours_filename = 'mean_behaviours-exp_001.csv'
 output_filename = 'metrics_behaviour.csv'
 graph_filename = 'metrics_behaviour.svg'

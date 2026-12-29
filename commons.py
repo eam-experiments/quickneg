@@ -41,12 +41,15 @@ labels_prefix = 'labels'
 features_prefix = 'features'
 memories_prefix = 'memories'
 mem_conf_prefix = 'mem_confrix'
+mean_confrixes_prefix = 'mean_confrixes'
+stdv_confrixes_prefix = 'stdv_confrixes'
 model_prefix = 'model'
 recognition_prefix = 'recognition'
 weights_prefix = 'weights'
 classification_prefix = 'classification'
 stats_prefix = 'model_stats'
 learn_params_prefix = 'learn_params'
+best_msizes_prefix = 'best_memory_sizes'
 memory_parameters_prefix = 'mem_params'
 chosen_prefix = 'chosen'
 graph_prefix = 'graph'
@@ -189,7 +192,9 @@ response_colors = {
 }
 memory_sizes = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
 memory_fills = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 100.0]
-n_best_memory_sizes = 2
+# Results whose H-Score is within this distance (in percentage points) of the
+# maximum are considered as good as the best one (optimal band).
+band_epsilon = 0.25
 
 use_percentiles = False
 minimum_percentile = 0.5
@@ -272,6 +277,11 @@ def fold_suffix(fold):
 
 def msize_suffix(msize):
     return int_suffix(msize, 'msz')
+
+
+def mfills_suffix(msize):
+    """Suffix for the results of testing filling percentages with a memory size."""
+    return '_mfills' + numeric_suffix('sze', msize)
 
 
 def fill_suffix(fill):
@@ -391,6 +401,36 @@ def shared_data_filename(name_prefix, fold=None):
 def json_filename(name_prefix, es):
     return filename(name_prefix, es, extension='.json')
 
+
+# region Functions for storing the best memory sizes.
+
+
+def best_memory_sizes_filename():
+    """The name does not include the experiment number, because the file is
+    produced by experiment 1 and used by experiment 2."""
+    return csv_filename(best_msizes_prefix, sub_dir=n_labels_path)
+
+
+def save_best_memory_sizes(mem_sizes):
+    """Saves the best memory sizes, one per line, starting with the best."""
+    filename = best_memory_sizes_filename()
+    np.savetxt(filename, mem_sizes, fmt='%d')
+    print(f'Best memory sizes saved in {filename}')
+
+
+def load_best_memory_sizes():
+    filename = best_memory_sizes_filename()
+    try:
+        return np.loadtxt(filename, dtype=int, ndmin=1).tolist()
+    except FileNotFoundError:
+        print_error(
+            f'File {filename} not found. Run experiment 1 first, '
+            'with the same number of classes.'
+        )
+        sys.exit(1)
+
+
+# endregion Functions for storing the best memory sizes.
 
 # region Functions for naming files for storing neural networks.
 # Names of this files do not depend on experimental settings.

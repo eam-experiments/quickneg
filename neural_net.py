@@ -33,7 +33,7 @@ from keras.layers import (
 )
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau
 from keras.metrics import Mean, CategoricalAccuracy, RootMeanSquaredError
-import constants
+import commons
 import dataset
 
 epochs = 300
@@ -100,7 +100,7 @@ def get_encoder(domain):
     # --------------------------------------
 
     output = Flatten()(output)
-    # output = Dense(constants.domain, name='domain_layer')(output)
+    # output = Dense(commons.domain, name='domain_layer')(output)
     # output = LayerNormalization()(output)
     return input_data, output
 
@@ -153,16 +153,16 @@ def get_classifier(domain):
     # dense = LeakyReLU(negative_slope=0.1)(dense)
     drop = Dropout(0.2)(dense)
     classification = Dense(
-        constants.network_labels, activation='softmax', name='classified'
+        commons.network_labels, activation='softmax', name='classified'
     )(drop)
     return input_mem, classification
 
 
 def train_network(prefix):
-    confusion_matrix = np.zeros((constants.network_labels, constants.network_labels))
+    confusion_matrix = np.zeros((commons.network_labels, commons.network_labels))
     histories = []
     strategy = tf.distribute.MirroredStrategy()
-    for fold in range(constants.n_folds):
+    for fold in range(commons.n_folds):
         print(f'FOLD: {fold}')
         print('Getting the dataset ready...')
         training_gen = dataset.get_training(fold, categorical=True)
@@ -173,7 +173,7 @@ def train_network(prefix):
 
         rmse = tf.keras.metrics.RootMeanSquaredError()
         with strategy.scope():
-            domain = constants.domain
+            domain = commons.domain
             print('Building and compiling the neural network...')
             input_data = Input(shape=(dataset.rows, dataset.columns, 1))
             input_enc, output_enc = get_encoder(domain)
@@ -202,8 +202,8 @@ def train_network(prefix):
                 encoder=encoder,
                 classifier=classifier,
                 decoder=decoder,
-                num_classes=constants.network_labels,
-                latent_dim=constants.domain,
+                num_classes=commons.network_labels,
+                latent_dim=commons.domain,
                 center_loss_weight=0.1,  # You can adjust this weight as needed
             )
             model.decoder_weight_var = decoder_weight_var
@@ -245,7 +245,7 @@ def train_network(prefix):
 
         training_history_object = model.fit(
             training_gen,
-            # batch_size=constants.batch_size,
+            # batch_size=commons.batch_size,
             epochs=epochs,
             validation_data=validating_gen,
             callbacks=[early_stopping, lr_reducer, warmup_cb],
@@ -273,16 +273,16 @@ def train_network(prefix):
         confusion_matrix += tf.math.confusion_matrix(
             true_labels,
             predicted_labels,
-            num_classes=constants.network_labels,
+            num_classes=commons.network_labels,
         )
         print('Saving everything needed for the future...')
-        encoder.save(constants.encoder_filename(prefix, fold))
-        decoder.save(constants.decoder_filename(prefix, fold))
-        classifier.save(constants.classifier_filename(prefix, fold))
+        encoder.save(commons.encoder_filename(prefix, fold))
+        decoder.save(commons.decoder_filename(prefix, fold))
+        classifier.save(commons.classifier_filename(prefix, fold))
         # Saving the centers for later inspection
-        np.save(constants.centers_filename(prefix, fold), model.centers.numpy())
-        name = constants.classification_name()
-        prediction_filename = constants.data_filename(name, es=None, fold=fold)
+        np.save(commons.centers_filename(prefix, fold), model.centers.numpy())
+        name = commons.classification_name()
+        prediction_filename = commons.data_filename(name, es=None, fold=fold)
         np.save(prediction_filename, predicted_labels)
         history = {
             'fold': fold,
@@ -292,9 +292,9 @@ def train_network(prefix):
         histories.append(history)
     history_record = {
         'metadata': {
-            'batch_size': constants.batch_size,
+            'batch_size': commons.batch_size,
             'epochs': epochs,
-            'n_folds': constants.n_folds,
+            'n_folds': commons.n_folds,
         },
         'results': histories,
     }
@@ -304,9 +304,9 @@ def train_network(prefix):
 
 
 def obtain_features(model_prefix, features_prefix, labels_prefix):
-    for fold in range(constants.n_folds):
+    for fold in range(commons.n_folds):
         # Load the encoder
-        filename = constants.encoder_filename(model_prefix, fold)
+        filename = commons.encoder_filename(model_prefix, fold)
         model = tf.keras.models.load_model(filename)
 
         # 1. Get Generators (which replace the raw data arrays)
@@ -314,8 +314,8 @@ def obtain_features(model_prefix, features_prefix, labels_prefix):
         fill_gen = dataset.get_filling(fold, predict_only=True)
         test_gen = dataset.get_testing(fold, predict_only=True)
         settings = [
-            (fill_gen, constants.filling_suffix),
-            (test_gen, constants.testing_suffix),
+            (fill_gen, commons.filling_suffix),
+            (test_gen, commons.testing_suffix),
         ]
 
         for gen, suffix in settings:
@@ -339,10 +339,10 @@ def obtain_features(model_prefix, features_prefix, labels_prefix):
             labels = gen.get_all_labels()[
                 :n_features
             ]  # Ensure labels match the number of features
-            features_filename = constants.shared_data_filename(
+            features_filename = commons.shared_data_filename(
                 features_prefix + suffix, fold
             )
-            labels_filename = constants.shared_data_filename(
+            labels_filename = commons.shared_data_filename(
                 labels_prefix + suffix, fold
             )
 

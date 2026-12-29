@@ -13,7 +13,7 @@ Al igual que `mcols_stdevs.py`, este script asume que se han ejecutado múltiple
     *   El bucle exterior recorre los diferentes tamaños de dominio (`domain_sizes`) con los que se corrieron los experimentos.
     *   El bucle interior recorre cada pliegue (fold) de la validación cruzada para ese dominio.
 3.  **Carga de Datos Relevantes:** Para cada combinación específica de `dominio` y `fold`:
-    *   Modifica `constants.run_path` para apuntar al directorio de resultados correcto.
+    *   Modifica `commons.run_path` para apuntar al directorio de resultados correcto.
     *   Carga las **etiquetas verdaderas** del conjunto de prueba.
     *   Carga las **etiquetas predichas** por el clasificador de la red neuronal para ese mismo conjunto.
 4.  **Cálculo e Impresión:**

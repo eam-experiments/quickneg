@@ -2,14 +2,14 @@
 
 ### Resumen General
 
-`mcols_stdevs.py` es un script de **agregación y resumen de resultados** que se ejecuta después de haber completado múltiples series de experimentos. Su propósito es consolidar las métricas de rendimiento (precisión, recall, entropía) de experimentos que fueron ejecutados con diferentes tamaños para el dominio de la memoria (`constants.domain`).
+`mcols_stdevs.py` es un script de **agregación y resumen de resultados** que se ejecuta después de haber completado múltiples series de experimentos. Su propósito es consolidar las métricas de rendimiento (precisión, recall, entropía) de experimentos que fueron ejecutados con diferentes tamaños para el dominio de la memoria (`commons.domain`).
 
 El script asume que se ha ejecutado el pipeline de evaluación (`eam.py -e 1`) varias veces, y que cada ejecución, correspondiente a un tamaño de dominio diferente, ha guardado sus resultados en un directorio separado (ej. `runs-32`, `runs-64`, `runs-128`, etc.).
 
 ### Funcionamiento Detallado
 
 1.  **Iteración sobre Tamaños de Dominio:** El script itera sobre una lista predefinida de tamaños de dominio (`domain_sizes`).
-2.  **Cambio Dinámico de Directorio:** Para cada tamaño de dominio, modifica dinámicamente la variable `constants.run_path` para apuntar al directorio de resultados correspondiente (ej. `runs-128`). Esto le permite usar las funciones de `constants.py` para encontrar los archivos correctos en el lugar adecuado.
+2.  **Cambio Dinámico de Directorio:** Para cada tamaño de dominio, modifica dinámicamente la variable `commons.run_path` para apuntar al directorio de resultados correspondiente (ej. `runs-128`). Esto le permite usar las funciones de `commons.py` para encontrar los archivos correctos en el lugar adecuado.
 3.  **Iteración sobre Métricas:** Dentro de cada directorio, itera sobre una lista de nombres de archivos de métricas (`memory_entropy`, `memory_precision`, `memory_recall`).
 4.  **Carga y Cálculo:**
     *   Carga el archivo CSV de la métrica actual. Este archivo típicamente contiene una fila por cada pliegue (fold) de la validación cruzada y una columna por cada tamaño de rango de memoria (`memory_sizes`) probado.

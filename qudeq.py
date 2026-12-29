@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import numpy as np
-import constants
+import commons
 
 
 class QuDeq:
@@ -70,8 +70,8 @@ class QuDeq:
         """Produces desirable minimum and maximum values for features."""
         if percentiles:
             return np.percentile(
-                a, constants.minimum_percentile, axis=0
-            ), np.percentile(a, constants.maximum_percentile, axis=0)
+                a, commons.minimum_percentile, axis=0
+            ), np.percentile(a, commons.maximum_percentile, axis=0)
         else:
             return np.min(a, axis=0), np.max(a, axis=0)
 

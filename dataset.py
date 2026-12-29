@@ -18,7 +18,7 @@ import random
 import keras
 from keras.utils import Sequence
 import h5py
-import constants
+import commons
 
 # This code is an abstraction for the Draw Quick! dataset,
 columns = 28
@@ -83,21 +83,21 @@ def _get_segment(
     categorical=False,
     predict_only=False,
 ):
-    hdf5_fname = os.path.join(constants.data_path, constants.prep_hdf5_fname)
+    hdf5_fname = os.path.join(commons.data_path, commons.prep_hdf5_fname)
 
     # Run the one-time loading/balancing logic if HDF5 doesn't exist
     if not os.path.exists(hdf5_fname):
-        dataset_path = os.path.join(constants.data_path, constants.dataset_name)
+        dataset_path = os.path.join(commons.data_path, commons.dataset_name)
         total_size = _load_dataset(dataset_path, hdf5_fname)
     else:
         with h5py.File(hdf5_fname, 'r') as f:
             total_size = f['labels'].shape[0]
 
-    training_size = int(total_size * constants.nn_training_percent)
-    validating_size = int(total_size * constants.nn_validating_percent)
-    filling_size = int(total_size * constants.am_filling_percent)
-    testing_size = int(total_size * constants.nn_testing_percent)
-    step = int(total_size / constants.n_folds)
+    training_size = int(total_size * commons.nn_training_percent)
+    validating_size = int(total_size * commons.nn_validating_percent)
+    filling_size = int(total_size * commons.am_filling_percent)
+    testing_size = int(total_size * commons.nn_testing_percent)
+    step = int(total_size / commons.n_folds)
     i = fold * step
     j = i + training_size
     k = j + validating_size
@@ -124,7 +124,7 @@ def _get_segment(
         hdf5_fname,
         segments,
         categorical=categorical,
-        batch_size=constants.batch_size,
+        batch_size=commons.batch_size,
         predict_only=predict_only,
     )
 
@@ -145,13 +145,13 @@ def _scan_dataset_metadata(path):
     """Determines the minimum images per class using memory-mapping."""
     print('Scanning QuickDraw metadata...')
     files = [f for f in os.listdir(path) if f.endswith('.npy')]
-    if len(files) < constants.network_labels:
+    if len(files) < commons.network_labels:
         raise ValueError(
             f'Not enough classes found in {path}. '
-            f'Expected at least {constants.network_labels}, found {len(files)}.'
+            f'Expected at least {commons.network_labels}, found {len(files)}.'
         )
     random.shuffle(files)
-    files = files[: constants.network_labels]
+    files = files[: commons.network_labels]
 
     class_info = []
     minimum_images = -1
@@ -172,7 +172,7 @@ def _scan_dataset_metadata(path):
         label_names.append(name)
 
     # Save the label mapping to a CSV for later reference.
-    csv_path = os.path.join(constants.data_path, constants.prep_names_fname)
+    csv_path = os.path.join(commons.data_path, commons.prep_names_fname)
     with open(csv_path, 'w') as file:
         file.write('\n'.join(label_names))
 
@@ -195,7 +195,7 @@ def _save_dataset_streamed(class_info, min_imgs, hdf5_full_name):
             'images',
             shape=(total_size, 28, 28),
             dtype='uint8',
-            chunks=(constants.batch_size, 28, 28),
+            chunks=(commons.batch_size, 28, 28),
             compression='gzip',
         )
         ds_labels = f.create_dataset('labels', shape=(total_size,), dtype='int32')
@@ -245,7 +245,7 @@ class QuickDrawGenerator(Sequence):
         hdf5_path,
         segments,
         categorical=False,
-        batch_size=constants.batch_size,
+        batch_size=commons.batch_size,
         predict_only=False,
         **kwargs,
     ):
@@ -272,7 +272,7 @@ class QuickDrawGenerator(Sequence):
     def __getitem__(self, idx):
         # Lazy initialization
         if self.data_file is None:
-            nbytes = (constants.batch_size // 2) ** 2 * (constants.batch_size // 4)
+            nbytes = (commons.batch_size // 2) ** 2 * (commons.batch_size // 4)
             self.data_file = h5py.File(
                 self.hdf5_path, 'r', rdcc_nbytes=nbytes
             )  # 512MB Cache
@@ -289,7 +289,7 @@ class QuickDrawGenerator(Sequence):
         if self.categorical:
             # Converts integer labels to one-hot vectors
             labels = keras.utils.to_categorical(
-                labels, num_classes=constants.network_labels
+                labels, num_classes=commons.network_labels
             )
         return data, {'classifier': labels, 'decoder': data}
 
@@ -342,7 +342,7 @@ class QuickDrawGenerator(Sequence):
         all_labels = np.concatenate(label_chunks, axis=0)
         if self.categorical:
             return keras.utils.to_categorical(
-                all_labels, num_classes=constants.network_labels
+                all_labels, num_classes=commons.network_labels
             )
 
         return all_labels
